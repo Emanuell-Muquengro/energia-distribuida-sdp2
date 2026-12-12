@@ -1,0 +1,29 @@
+energia:
+  heartbeat-interval-ms: 2000
+  failure-timeout-ms: 6000   # 3 heartbeats perdidos → indisponível
+
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: coordinator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+    consumer:
+      group-id: coordinator
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      concurrency: 3   # 3 threads de consumo = 1 por partição (processamento concorrente)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

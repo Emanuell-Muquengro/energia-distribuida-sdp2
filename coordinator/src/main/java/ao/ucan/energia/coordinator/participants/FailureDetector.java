@@ -1,0 +1,47 @@
+package ao.ucan.energia.coordinator.participants;
+
+import ao.ucan.energia.contracts.events.EventType;
+import ao.ucan.energia.contracts.kafka.EventPublisher;
+import ao.ucan.energia.contracts.kafka.Topics;
+import ao.ucan.energia.contracts.payload.NodeUnavailable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+
+/**
+ * Detecção de falhas por TIMEOUT de heartbeat.
+ * Não conseguimos distinguir "o nó morreu" de "a rede está lenta" (falácias 1 e 2!),
+ * por isso usamos um tempo limite: sem notícias durante X ms → consideramos indisponível.
+ */
+@Component
+public class FailureDetector {
+
+    private static final Logger log = LoggerFactory.getLogger(FailureDetector.class);
+
+    private final ParticipantRegistry registry;
+    private final EventPublisher publisher;
+    private final long timeoutMs;
+
+    public FailureDetector(ParticipantRegistry registry, EventPublisher publisher,
+                           @Value("${energia.failure-timeout-ms:6000}") long timeoutMs) {
+        this.registry = registry;
+        this.publisher = publisher;
+        this.timeoutMs = timeoutMs;
+    }
+
+    @Scheduled(fixedRate = 1000)
+    public void check() {
+        Instant deadline = Instant.now().minusMillis(timeoutMs);
+        for (ParticipantStatus p : registry.all()) {
+            registry.markUnavailableIfSilentSince(p.id(), deadline).ifPresent(old -> {
+                log.warn("❌ {} ({}) INDISPONÍVEL — último heartbeat em {}", old.id(), old.name(), old.lastSeen());
+                publisher.publish(Topics.NODE_STATUS, EventType.ENERGY_NODE_UNAVAILABLE,
+                        new NodeUnavailable(old.id(), old.lastSeen()));
+            });
+        }
+    }
+}
