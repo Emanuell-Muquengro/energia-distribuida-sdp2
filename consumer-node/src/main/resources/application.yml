@@ -1,9 +1,12 @@
-# Cada instância é configurada por variáveis de ambiente ou argumentos:
+# Cada instância é configurada por argumentos (ou variáveis de ambiente):
 #   java -jar consumer-node.jar --energia.node-id=node-b --energia.node-name="Escola" --server.port=8082
 energia:
   node-id: ${NODE_ID:node-a}
   node-name: ${NODE_NAME:Residencia A}
   heartbeat-interval-ms: 2000
+  interval-hours: 1.0          # duração do intervalo de cálculo: energia (kWh) = potência (kW) x horas
+  state-refresh-ms: 10000      # republica o estado periodicamente (ajuda quem reinicia a recuperar o estado)
+  seed-example: false          # true = cria o exemplo do enunciado (frigorífico, TV, painel, bateria) se o nó estiver vazio
 
 server:
   port: ${PORT:8081}
@@ -11,6 +14,15 @@ server:
 spring:
   application:
     name: consumer-node
+  # Base de dados PRÓPRIA de cada nó (ficheiro ./data/<node-id>.mv.db) — sobrevive a reinícios
+  datasource:
+    url: jdbc:h2:file:./data/${energia.node-id}
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     producer:
@@ -32,3 +44,4 @@ management:
 logging:
   level:
     ao.ucan.energia: INFO
+    org.apache.kafka: WARN

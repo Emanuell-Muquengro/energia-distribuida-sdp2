@@ -25,3 +25,7 @@ management:
     web:
       exposure:
         include: health,info
+
+logging:
+  level:
+    org.apache.kafka: WARN   # esconde os blocos enormes de configuração do cliente Kafka

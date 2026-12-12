@@ -16,7 +16,7 @@ Production & Reserve Central, como **processos independentes** que comunicam por
 | `consumer-node` | 8081+ | Unidade independente com dispositivos (consumo, produção, armazenamento) |
 | `central`       | 8090  | Produção e reserva central simuladas |
 
-## Como correr (etapa 1)
+## Como correr
 ```bash
 # 1. Infraestrutura
 docker compose up -d                 # Kafka em localhost:9092, Kafka UI em http://localhost:8085
@@ -31,6 +31,28 @@ java -jar consumer-node/target/consumer-node-1.0.0.jar --energia.node-id=node-a 
 java -jar consumer-node/target/consumer-node-1.0.0.jar --energia.node-id=node-b --energia.node-name="Escola" --server.port=8082
 ```
 Ver participantes: `curl http://localhost:8080/api/participants`
+
+Página de cada nó: http://localhost:8081 (node-a), http://localhost:8082 (node-b), ...
+Para começar com o exemplo do enunciado (frigorífico, TV, painel, bateria): acrescentar `--energia.seed-example=true`.
+
+## Consumer Node — API REST
+| Método | Caminho | Descrição |
+|--------|---------|-----------|
+| GET    | `/api/devices` | Listar dispositivos |
+| POST   | `/api/devices` | Adicionar dispositivo |
+| PUT    | `/api/devices/{id}` | Configurar dispositivo |
+| PATCH  | `/api/devices/{id}/status?value=ACTIVE\|INACTIVE\|UNAVAILABLE` | Activar / desactivar |
+| DELETE | `/api/devices/{id}` | Remover |
+| GET    | `/api/balance` | Balanço energético actual |
+| PUT    | `/api/simulation/hour?value=20` | Fixar hora simulada (perfis de utilização) |
+| DELETE | `/api/simulation/hour` | Voltar à hora real |
+
+## Cálculo do balanço (por intervalo, 1 h por defeito)
+1. Consumo (kWh) = potência (kW) × fracção de uso × horas — só dispositivos activos e dentro do horário.
+2. Produção (kWh) = produção actual (kW) × horas.
+3. Excedente → carrega primeiro as baterias (limite de carga, capacidade); o resto é oferecido à rede.
+4. Défice → usa baterias acima da reserva mínima (limite de descarga); o resto é pedido à rede.
+5. A energia local é atribuída por prioridade (1 primeiro) → `unmetByPriority` indica o que fica por satisfazer.
 
 Teste de falha: fechar (Ctrl+C) o node-b → após ~6 s o Coordinator regista `INDISPONÍVEL`;
 voltar a arrancá-lo → regista `RECUPEROU`.
