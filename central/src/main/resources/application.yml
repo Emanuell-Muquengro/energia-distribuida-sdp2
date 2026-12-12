@@ -1,6 +1,16 @@
 energia:
   central-id: central
   heartbeat-interval-ms: 2000
+  interval-hours: 1.0
+  state-refresh-ms: 10000
+  # Parâmetros iniciais (alteráveis em execução: PUT http://localhost:8090/api/central)
+  central:
+    capacity-kw: 10
+    current-production-kw: 5
+    storage-capacity-kwh: 50
+    stored-kwh: 30
+    min-reserve-kwh: 10
+    supply-limit-kw: 8
 
 server:
   port: ${PORT:8090}

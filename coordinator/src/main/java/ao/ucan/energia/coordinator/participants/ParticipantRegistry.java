@@ -57,4 +57,20 @@ public class ParticipantRegistry {
     public Collection<ParticipantStatus> all() {
         return participants.values();
     }
+
+    public Optional<ParticipantStatus> find(String id) {
+        return Optional.ofNullable(participants.get(id));
+    }
+
+    public boolean isAvailable(String id) {
+        ParticipantStatus p = participants.get(id);
+        return p != null && p.available();
+    }
+
+    /** Primeiro participante disponível com este papel (ex.: a Central). */
+    public Optional<ParticipantStatus> findAvailable(ParticipantRole role) {
+        return participants.values().stream()
+                .filter(p -> p.role() == role && p.available())
+                .findFirst();
+    }
 }

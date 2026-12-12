@@ -1,6 +1,8 @@
 energia:
   heartbeat-interval-ms: 2000
   failure-timeout-ms: 6000   # 3 heartbeats perdidos → indisponível
+  round-interval-ms: 3000    # de quanto em quanto tempo verifica se é preciso nova ronda de alocação
+  central-timeout-ms: 5000   # tempo máximo à espera da resposta da Central
 
 server:
   port: ${PORT:8080}

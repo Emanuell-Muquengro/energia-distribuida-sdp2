@@ -4,6 +4,7 @@ import ao.ucan.energia.contracts.events.EventType;
 import ao.ucan.energia.contracts.kafka.EventPublisher;
 import ao.ucan.energia.contracts.kafka.Topics;
 import ao.ucan.energia.contracts.payload.NodeUnavailable;
+import ao.ucan.energia.coordinator.network.NetworkState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,12 +25,14 @@ public class FailureDetector {
 
     private final ParticipantRegistry registry;
     private final EventPublisher publisher;
+    private final NetworkState network;
     private final long timeoutMs;
 
-    public FailureDetector(ParticipantRegistry registry, EventPublisher publisher,
+    public FailureDetector(ParticipantRegistry registry, EventPublisher publisher, NetworkState network,
                            @Value("${energia.failure-timeout-ms:6000}") long timeoutMs) {
         this.registry = registry;
         this.publisher = publisher;
+        this.network = network;
         this.timeoutMs = timeoutMs;
     }
 
@@ -41,6 +44,8 @@ public class FailureDetector {
                 log.warn("❌ {} ({}) INDISPONÍVEL — último heartbeat em {}", old.id(), old.name(), old.lastSeen());
                 publisher.publish(Topics.NODE_STATUS, EventType.ENERGY_NODE_UNAVAILABLE,
                         new NodeUnavailable(old.id(), old.lastSeen()));
+                // A rede mudou: as alocações têm de ser recalculadas sem este participante
+                network.markDirty(old.id() + " indisponível");
             });
         }
     }

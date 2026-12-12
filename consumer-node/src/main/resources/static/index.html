@@ -59,6 +59,15 @@
   </section>
 
   <section>
+    <h2>Partilha na rede <span id="roundId" style="text-transform:none; letter-spacing:0"></span></h2>
+    <div class="cards">
+      <div class="card"><div class="lbl">Recebido da rede</div><div class="val SURPLUS" id="received">0 kWh</div><div class="sub" id="receivedFrom"></div></div>
+      <div class="card"><div class="lbl">Enviado para a rede</div><div class="val BALANCED" id="sent">0 kWh</div><div class="sub" id="sentTo"></div></div>
+      <div class="card"><div class="lbl">Ainda em falta</div><div class="val" id="stillMissing">0 kWh</div><div class="sub">défice local − recebido</div></div>
+    </div>
+  </section>
+
+  <section>
     <h2>Dispositivos</h2>
     <table>
       <thead><tr><th>Nome</th><th>Tipo</th><th>Características</th><th>Estado</th><th></th></tr></thead>
@@ -141,7 +150,16 @@ function describe(d) {
 
 async function refresh() {
   try {
-    const [devices, b, sim] = await Promise.all([api('GET','/api/devices'), api('GET','/api/balance'), api('GET','/api/simulation')]);
+    const [devices, b, sim, led] = await Promise.all([api('GET','/api/devices'), api('GET','/api/balance'),
+                                                      api('GET','/api/simulation'), api('GET','/api/allocations')]);
+    document.getElementById('roundId').textContent = led.roundId ? '· ronda ' + led.roundId : '';
+    document.getElementById('received').textContent = led.receivedKwh + ' kWh';
+    document.getElementById('receivedFrom').textContent = led.incoming.map(a => `${a.providerId}: ${a.kwh} (P${a.priority})`).join(', ') || '—';
+    document.getElementById('sent').textContent = led.sentKwh + ' kWh';
+    document.getElementById('sentTo').textContent = led.outgoing.map(a => `${a.consumerId}: ${a.kwh}`).join(', ') || '—';
+    const missing = Math.max(0, Math.round((b.deficitKwh - led.receivedKwh) * 1000) / 1000);
+    const m = document.getElementById('stillMissing');
+    m.textContent = missing + ' kWh'; m.className = 'val ' + (missing > 0 ? 'DEFICIT' : 'SURPLUS');
     devicesCache = devices;
     document.getElementById('devices').innerHTML = devices.map(d => `
       <tr>

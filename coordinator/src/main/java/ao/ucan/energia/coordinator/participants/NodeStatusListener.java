@@ -9,6 +9,7 @@ import ao.ucan.energia.contracts.kafka.EventPublisher;
 import ao.ucan.energia.contracts.kafka.Topics;
 import ao.ucan.energia.contracts.payload.Heartbeat;
 import ao.ucan.energia.contracts.payload.NodeRecovered;
+import ao.ucan.energia.coordinator.network.NetworkState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -29,9 +30,11 @@ public class NodeStatusListener {
     private final ParticipantRegistry registry;
     private final EventPublisher publisher;
     private final ParticipantIdentity me;
+    private final NetworkState network;
 
     public NodeStatusListener(EventCodec codec, EventGuard guard, ParticipantRegistry registry,
-                              EventPublisher publisher, ParticipantIdentity me) {
+                              EventPublisher publisher, ParticipantIdentity me, NetworkState network) {
+        this.network = network;
         this.codec = codec;
         this.guard = guard;
         this.registry = registry;
@@ -61,6 +64,7 @@ public class NodeStatusListener {
         if (recovered) {
             log.info("✅ {} ({}) RECUPEROU", event.sourceId(), hb.name());
             publisher.publish(Topics.NODE_STATUS, EventType.ENERGY_NODE_RECOVERED, new NodeRecovered(event.sourceId()));
+            network.markDirty(event.sourceId() + " recuperou");
         }
     }
 }

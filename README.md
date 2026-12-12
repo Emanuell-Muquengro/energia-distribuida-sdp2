@@ -72,3 +72,33 @@ voltar a arrancá-lo → regista `RECUPEROU`.
 - **Atrasados / fora de ordem:** `sequence` ≤ última processada para (emissor, tipo) → ignorado.
 - **Sequência após reinício:** começa no instante de arranque, por isso continua sempre a crescer.
 - **Unidades:** potência em **kW**, energia em **kWh**. Prioridade 1 = mais importante.
+
+## Coordinator — alocação
+Dashboard: http://localhost:8080 · API: `GET /api/network`, `GET /api/rounds/current`, `GET /api/rounds`, `POST /api/rounds` (forçar reavaliação).
+
+Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
+1. Fotografia dos Consumer Nodes **disponíveis**.
+2. **Fase 1 — entre nós:** necessidades ordenadas por prioridade (1 primeiro); cada uma é coberta
+   pelos fornecedores com mais excedente (algoritmo guloso). Publica `ENERGY_ALLOCATION_PROPOSED`.
+3. **Fase 2 — Central:** se sobrar défice, `ENERGY_REQUEST_CREATED` → a Central responde
+   `ENERGY_OFFER_CREATED` (limitada pela produção, reserva mínima e limite de fornecimento).
+4. **Insuficiência:** o que ficar sem energia são sempre as prioridades mais baixas.
+5. Cada alocação precisa de `ENERGY_ALLOCATION_CONFIRMED` do fornecedor **e** do consumidor;
+   o fornecedor recusa se o seu excedente actual já não chegar → nova reavaliação.
+
+## Central
+`GET /api/central` · `PUT /api/central` (JSON com `capacityKw, currentProductionKw, storageCapacityKwh, storedKwh, minReserveKwh, supplyLimitKw`).
+
+## Guião das demonstrações obrigatórias
+| # | Demonstração | Como |
+|---|--------------|------|
+| 1 | Rede com 2 nós + Coordinator + Central | 4 terminais; dashboard em :8080 |
+| 2 | Adicionar consumo → balanço | Página do nó: adicionar "Ar condicionado" 1,5 kW |
+| 3 | Adicionar produção → oferta | Adicionar painel/gerador → excedente aparece no Coordinator |
+| 4 | Adicionar bateria → armazenamento | Adicionar bateria → coluna "Bateria" no Coordinator |
+| 5 | Remover/desactivar → reavaliação | Desactivar painel → nova ronda no dashboard |
+| 6 | Excedentes e défices | Dashboard: colunas Excedente/Défice |
+| 7 | Distribuir entre participantes | Ronda com alocações nó → nó (confirmadas) |
+| 8 | Pedir à reserva central | Défice > excedentes → "Pedido à reserva central" |
+| 9 | Insuficiência + prioridades | `PUT /api/central` com `supplyLimitKw` baixo → alerta, P mais baixas cortadas |
+| 10 | Interromper nó → detecção e recuperação | Ctrl+C num nó → indisponível (~6 s) → reiniciar → recupera |
