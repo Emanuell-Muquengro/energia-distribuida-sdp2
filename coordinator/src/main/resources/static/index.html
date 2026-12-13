@@ -34,7 +34,8 @@
 </head>
 <body>
 <header>
-  <h1>Coordinator<small>comunidade energética distribuída</small></h1>
+  <h1><span id="instance">Coordinator</span><small>comunidade energética distribuída</small>
+      <span id="leaderBadge" class="pill" style="margin-left:10px; font-size:13px"></span></h1>
   <button onclick="forceRound()">Forçar reavaliação</button>
 </header>
 <main>
@@ -72,7 +73,12 @@ async function get(url) { const r = await fetch(url); if (r.status === 404) retu
 
 async function refresh() {
   try {
-    const [nodes, round] = await Promise.all([get('/api/network'), get('/api/rounds/current')]);
+    const [nodes, round, ld] = await Promise.all([get('/api/network'), get('/api/rounds/current'), get('/api/leader')]);
+    document.getElementById('instance').textContent = ld.instanceId;
+    const badge = document.getElementById('leaderBadge');
+    if (ld.listening) { badge.textContent = '⏳ a ouvir a rede…'; badge.className = 'pill PROPOSED'; }
+    else if (ld.leader) { badge.textContent = '👑 LÍDER' + (ld.otherCoordinators.length ? ' · standby: ' + ld.otherCoordinators.join(', ') : ''); badge.className = 'pill on'; }
+    else { badge.textContent = '💤 STANDBY · líder: ' + ld.leaderId; badge.className = 'pill INACTIVE'; badge.style.background = '#2a333d'; badge.style.color = 'var(--mut)'; }
     const consumers = nodes.filter(n => n.role === 'CONSUMER_NODE' && n.available);
     const central = nodes.find(n => n.role === 'CENTRAL');
     document.getElementById('cntAvail').textContent = nodes.filter(n => n.available).length;
@@ -93,7 +99,13 @@ async function refresh() {
         <td>${n.unmetByPriority.map(u => `P${u.priority}: ${u.kwh}`).join(', ') || '—'}</td>
       </tr>`).join('') || '<tr><td colspan="9" class="mut">À espera de participantes…</td></tr>';
 
-    if (!round) { document.getElementById('roundBox').innerHTML = '<span class="mut">Ainda não houve nenhuma ronda.</span>'; return; }
+    if (!round) {
+      document.getElementById('roundBox').innerHTML = ld.leader
+        ? '<span class="mut">Ainda não houve nenhuma ronda.</span>'
+        : `<div class="card">💤 Esta instância está em <strong>standby</strong>: recebe todos os eventos e mantém o estado da rede, mas quem faz as rondas é o líder (<strong>${ld.leaderId || '…'}</strong>). Se o líder falhar, esta instância assume automaticamente.</div>`;
+      document.getElementById('allocs').innerHTML = '';
+      return;
+    }
     const t = new Date(round.startedAt).toLocaleTimeString();
     document.getElementById('roundInfo').textContent = `· ${round.roundId} às ${t} · motivo: ${round.reason}`;
     let box = '';
@@ -112,7 +124,11 @@ async function refresh() {
       || '<tr><td colspan="6" class="mut">Nenhuma alocação nesta ronda.</td></tr>';
   } catch (e) { console.error(e); }
 }
-async function forceRound() { await fetch('/api/rounds', { method:'POST' }); refresh(); }
+async function forceRound() {
+  const r = await fetch('/api/rounds', { method:'POST' });
+  if (r.status === 409) alert('Esta instância está em standby — só o líder faz rondas.');
+  refresh();
+}
 refresh(); setInterval(refresh, 2000);
 </script>
 </body>

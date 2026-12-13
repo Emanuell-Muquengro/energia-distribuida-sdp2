@@ -1,6 +1,7 @@
 package ao.ucan.energia.coordinator.allocation;
 
 import ao.ucan.energia.contracts.events.EventType;
+import ao.ucan.energia.contracts.events.ParticipantIdentity;
 import ao.ucan.energia.contracts.events.ParticipantRole;
 import ao.ucan.energia.contracts.kafka.EventPublisher;
 import ao.ucan.energia.contracts.kafka.Topics;
@@ -10,6 +11,7 @@ import ao.ucan.energia.contracts.payload.EnergyOffer;
 import ao.ucan.energia.contracts.payload.EnergyRequest;
 import ao.ucan.energia.coordinator.network.NetworkState;
 import ao.ucan.energia.coordinator.network.NodeEnergyState;
+import ao.ucan.energia.coordinator.leader.LeaderElection;
 import ao.ucan.energia.coordinator.participants.ParticipantRegistry;
 import ao.ucan.energia.coordinator.participants.ParticipantStatus;
 import org.slf4j.Logger;
@@ -46,6 +48,8 @@ public class AllocationCoordinator {
     private final ParticipantRegistry registry;
     private final AllocationEngine engine;
     private final EventPublisher publisher;
+    private final LeaderElection election;
+    private final ParticipantIdentity me;
     private final long centralTimeoutMs;
 
     private AllocationRound current;
@@ -53,8 +57,10 @@ public class AllocationCoordinator {
     private long roundCounter = 0;
 
     public AllocationCoordinator(NetworkState network, ParticipantRegistry registry, AllocationEngine engine,
-                                 EventPublisher publisher,
+                                 EventPublisher publisher, LeaderElection election, ParticipantIdentity me,
                                  @Value("${energia.central-timeout-ms:5000}") long centralTimeoutMs) {
+        this.election = election;
+        this.me = me;
         this.network = network;
         this.registry = registry;
         this.engine = engine;
@@ -62,15 +68,29 @@ public class AllocationCoordinator {
         this.centralTimeoutMs = centralTimeoutMs;
     }
 
-    /** De X em X segundos: se algo mudou na rede, faz uma nova ronda (reavaliação dinâmica). */
+    /**
+     * De X em X segundos: se algo mudou na rede, faz uma nova ronda (reavaliação dinâmica).
+     * Só o LÍDER faz rondas. Um Coordinator em standby continua a receber eventos e a manter
+     * o estado da rede actualizado, mas não age — está pronto para assumir (failover).
+     */
     @Scheduled(initialDelay = 5000, fixedDelayString = "${energia.round-interval-ms:3000}")
     public void maybeRunRound() {
+        if (!election.isLeader()) {
+            network.consumeDirty();          // standby: descarta a flag (o líder trata da mudança)
+            return;
+        }
+        if (election.consumeTakeover()) {    // acabou de assumir: reavalia já a rede inteira
+            network.consumeDirty();
+            runRound(me.id() + " assumiu a liderança");
+            return;
+        }
         network.consumeDirty().ifPresent(this::runRound);
     }
 
     public synchronized AllocationRound.RoundView runRound(String reason) {
         List<NodeEnergyState> nodes = network.availableConsumerNodes();
         String roundId = "R" + (++roundCounter) + "-" + Long.toString(System.currentTimeMillis(), 36);
+        log.debug("Ronda executada por {}", me.id());
         AllocationRound round = new AllocationRound(roundId, reason);
         round.setTotals(
                 AllocationEngine.round(nodes.stream().mapToDouble(NodeEnergyState::surplusKwh).sum()),
@@ -93,7 +113,7 @@ public class AllocationCoordinator {
                 int topPriority = plan.remaining().get(0).priority();
                 round.waitForCentral(requestId, missing, plan.remaining());
                 publisher.publish(Topics.MARKET, EventType.ENERGY_REQUEST_CREATED,
-                        new EnergyRequest(requestId, "coordinator", missing, topPriority), roundId);
+                        new EnergyRequest(requestId, me.id(), missing, topPriority), roundId);
                 log.info("🏭 Excedentes insuficientes: pedido de {} kWh à Central ({})", missing, requestId);
             } else {
                 finishWithInsufficiency(round, plan.remaining(), "Central indisponível");

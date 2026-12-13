@@ -1,5 +1,7 @@
 package ao.ucan.energia.coordinator.allocation;
 
+import ao.ucan.energia.coordinator.leader.LeaderElection;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,9 +12,11 @@ import java.util.List;
 public class RoundController {
 
     private final AllocationCoordinator coordinator;
+    private final LeaderElection election;
 
-    public RoundController(AllocationCoordinator coordinator) {
+    public RoundController(AllocationCoordinator coordinator, LeaderElection election) {
         this.coordinator = coordinator;
+        this.election = election;
     }
 
     @GetMapping("/current")
@@ -27,7 +31,10 @@ public class RoundController {
 
     /** Força uma reavaliação imediata (útil na demonstração). */
     @PostMapping
-    public AllocationRound.RoundView runNow() {
-        return coordinator.runRound("pedido manual");
+    public ResponseEntity<AllocationRound.RoundView> runNow() {
+        if (!election.isLeader()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();   // standby não faz rondas
+        }
+        return ResponseEntity.ok(coordinator.runRound("pedido manual"));
     }
 }

@@ -107,6 +107,7 @@ Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 | 8 | Pedir à reserva central | Défice > excedentes → "Pedido à reserva central" |
 | 9 | Insuficiência + prioridades | `PUT /api/central` com `supplyLimitKw` baixo → alerta, P mais baixas cortadas |
 | 10 | Interromper nó → detecção e recuperação | Ctrl+C num nó → indisponível (~6 s) → reiniciar → recupera |
+| + | Failover do Coordinator | 2.º Coordinator: `--energia.coordinator-id=coordinator-2 --server.port=8079`; matar o líder → o standby assume (`scripts/failover-test.sh`) |
 
 ## Testes
 `mvn clean install` corre todos os testes automáticos:
@@ -118,6 +119,7 @@ Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 | Contrato | `EventCodecTest` | JSON ida-e-volta; campos desconhecidos ignorados (evolução do contrato) |
 | Duplicados/atrasos | `EventGuardTest` | Mensagem repetida e mensagem antiga são ignoradas |
 | Concorrência | `EventGuardTest`, `ParticipantRegistryConcurrencyTest`, `NetworkStateConcurrencyTest`, `AllocationLedgerConcurrencyTest` | Várias threads ao mesmo tempo: 1 aceitação, 1 detecção, 1 ronda, nunca prometer mais do que o excedente |
+| Failover | `LeaderElectionTest` | Eleição pelo menor id, standby, failover, período de escuta |
 | Saga (compensação) | `AllocationLedgerSagaTest` | Recusa do fornecedor desfaz a recepção do consumidor; recusa que chega antes da proposta |
 | Carga | `AllocationEngineLoadTest` | 2 000 nós alocados em milissegundos, com conservação de energia |
 
@@ -125,6 +127,7 @@ Testes de sistema (com a rede a correr):
 ```bash
 scripts/start-network.sh 3      # arranca Coordinator, Central e 3 nós em segundo plano (logs/)
 scripts/failure-test.sh node-b 8082   # kill -9 num nó → mede detecção e recuperação
+scripts/failover-test.sh        # 2.º Coordinator em standby; kill -9 no líder → mede o failover
 scripts/duplicate-test.sh       # republica uma mensagem real 2x → "ignorado: DUPLICATE"
 scripts/load-test.sh 5          # junta 5 nós extra com dispositivos aleatórios
 scripts/stop-network.sh
@@ -135,6 +138,8 @@ scripts/stop-network.sh
 mvn clean package -DskipTests
 docker compose --profile apps up -d --build    # Kafka + Kafka UI + Coordinator + Central + 3 nós
 docker stop node-b ; docker start node-b       # falha e recuperação
+docker compose --profile apps --profile ha up -d --build   # + coordinator-2 em standby (:8079)
+docker stop coordinator                        # failover → coordinator-2 assume
 docker compose --profile apps down
 ```
 Sem `--profile apps` sobe só o Kafka (para correr as apps no IntelliJ/terminal).

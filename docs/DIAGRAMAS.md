@@ -17,7 +17,8 @@ flowchart LR
 
     K[("Apache Kafka<br/>energy.node-state<br/>energy.market<br/>energy.allocations<br/>energy.node-status")]
 
-    CO["Coordinator<br/>estado da rede<br/>motor de alocação<br/>detecção de falhas<br/>dashboard"]
+    CO["Coordinator (líder)<br/>estado da rede<br/>motor de alocação<br/>detecção de falhas<br/>dashboard"]
+    CO2["Coordinator (standby)<br/>mesmo estado<br/>assume se o líder falhar"]
     CE["Production & Reserve Central<br/>produção e reserva simuladas"]
 
     U(("Utilizador")) -->|HTTP| A
@@ -29,6 +30,7 @@ flowchart LR
     B <-->|eventos| K
     C <-->|eventos| K
     CO <-->|eventos| K
+    CO2 <-.->|eventos| K
     CE <-->|eventos| K
 ```
 
@@ -283,7 +285,38 @@ sequenceDiagram
 
 ---
 
-## 8. Estados de uma alocação
+## 8. Sequência — failover do Coordinator
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C1 as coordinator-1 (líder)
+    participant K as Kafka
+    participant C2 as coordinator-2 (standby)
+    participant N as Consumer Nodes
+
+    loop a cada 2 s
+        C1->>K: NODE_HEARTBEAT
+        K->>C2: heartbeat de coordinator-1
+        N->>K: estado (node-state)
+        K->>C1: estado
+        K->>C2: estado (grupo próprio: recebe tudo)
+    end
+    Note over C2: menor id disponível = coordinator-1 → fico em STANDBY
+    Note over C1: falha (kill -9)
+    C2->>C2: 6 s sem heartbeat → coordinator-1 indisponível
+    C2->>C2: menor id disponível = coordinator-2 → LÍDER
+    C2->>K: ronda imediata (ALLOCATION_PROPOSED ...)
+    Note over C1: reinício → 6 s a ouvir a rede
+    C1->>K: NODE_HEARTBEAT
+    K->>C2: heartbeat de coordinator-1
+    C2->>C2: coordinator-1 tem id menor → volta a STANDBY
+    C1->>C1: fim da escuta → LÍDER (failback)
+```
+
+---
+
+## 9. Estados de uma alocação
 
 ```mermaid
 stateDiagram-v2

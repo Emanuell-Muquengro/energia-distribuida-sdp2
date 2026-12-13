@@ -23,7 +23,7 @@ directas entre serviços, nem base de dados partilhada.
 | Componente | Quantidade | Responsabilidade | Estado próprio |
 |------------|-----------|------------------|----------------|
 | **Consumer Node** | N (mínimo 2) | Gere dispositivos de consumo, produção e armazenamento; calcula o balanço local; publica o seu estado; aceita/recusa alocações | Base H2 própria (`./data/<node-id>`) |
-| **Coordinator** | 1 | Recolhe o estado da rede; detecta falhas; calcula alocações por prioridade; pede energia à Central; regista rondas | Memória (reconstruível a partir dos eventos) |
+| **Coordinator** | 1 ou mais (1 líder + N em standby) | Recolhe o estado da rede; detecta falhas; calcula alocações por prioridade; pede energia à Central; regista rondas | Memória (reconstruível a partir dos eventos) |
 | **Production & Reserve Central** | 1 | Produção e reserva central simuladas; responde a pedidos com ofertas | Memória + configuração |
 | **Apache Kafka** | 1 broker (KRaft) | Transporte de eventos entre todos os componentes | Logs de tópicos |
 
@@ -80,6 +80,7 @@ negócio, transacções) → **Repository** (Spring Data JPA). Injecção de dep
 | D10 | **Detecção de falhas por heartbeat + timeout** | *Health check* HTTP | Não exige conhecer endereços dos nós; funciona só com Kafka |
 | D11 | **Sem Spring Cloud (Eureka, Gateway, Circuit Breaker, Feign)** | Usar como na aula | Essas ferramentas resolvem problemas de chamadas **HTTP síncronas** entre serviços, que este sistema não tem. Os mesmos conceitos aparecem na forma Kafka (ver tabela abaixo) |
 | D12 | **Monorepo multi-módulo** | Repositórios separados | Projecto individual; o compilador garante a consistência do contrato. A execução é igualmente independente |
+| D13 | **Failover activo-passivo do Coordinator** com eleição pelo menor id | Coordinator único; vários no mesmo grupo Kafka; consenso (Raft) | O enunciado admite "mínimo 1". Vários Coordinators no **mesmo** grupo dividiriam as partições e cada um veria só parte da rede; por isso cada instância tem o **seu** grupo (estado completo, *hot standby*) e só o líder age. A eleição usa os heartbeats existentes, sem mensagens extra |
 
 **Conceitos da aula e onde aparecem neste sistema (D11):**
 
@@ -170,12 +171,38 @@ O sistema privilegia **disponibilidade e tolerância a partições (AP)** com **
 |-------|----------|-------------|
 | Consumer Node cai | Sem heartbeat durante 6 s → `ENERGY_NODE_UNAVAILABLE` | Excluído das rondas; ao voltar → `ENERGY_NODE_RECOVERED`, dispositivos recuperados da H2, estado republicado |
 | Central cai | Sem heartbeat / sem oferta em 5 s | Ronda termina com insuficiência registada; volta a ser usada quando recuperar |
-| Coordinator cai | — | Nós continuam a funcionar e a publicar; ao reiniciar, o estado da rede reconstrói-se em ≤ 10 s |
+| Coordinator líder cai | Os outros Coordinators deixam de receber o seu heartbeat (6 s) | **Failover:** o standby de menor id assume a liderança e faz logo uma ronda — já tinha o estado completo. Sem standby: os nós continuam a funcionar e, ao reiniciar, o estado reconstrói-se em ≤ 10 s |
 | Mensagem duplicada | `eventId` repetido | Ignorada (`EventGuard`) |
 | Mensagem atrasada | `sequence` antiga | Ignorada (`EventGuard`) |
 | Recusa depois de aceitação | `ALLOCATION_CONFIRMED` com `accepted=false` | **Compensação (Saga)** e nova ronda |
 | Recusa antes da proposta (ordem entre partições) | id já cancelado | Proposta recusada à chegada |
 | Kafka indisponível | Cliente Kafka | Reenvio automático pelo produtor; os serviços continuam a aceitar alterações locais |
+
+### 8.1 Failover do Coordinator (alta disponibilidade)
+
+```
+coordinator-1 (LÍDER)      coordinator-2 (STANDBY)
+   grupo coordinator-1        grupo coordinator-2      ← cada um recebe TODOS os eventos
+   faz rondas, pede à         só mantém o estado
+   Central, anuncia falhas    da rede actualizado
+```
+
+1. **Eleição:** entre os Coordinators disponíveis (vistos pelos heartbeats), o de **menor id** é líder.
+   Não há mensagens de eleição: cada instância chega sozinha à mesma conclusão (determinismo).
+2. **Arranque:** uma instância nova "ouve" a rede durante 6 s antes de se candidatar, para não haver dois
+   líderes ao mesmo tempo.
+3. **Failover:** o líder deixa de enviar heartbeats → após 6 s fica indisponível → o standby passa a ser o
+   menor id disponível → assume e faz uma ronda imediata (≈ 7–10 s no total).
+4. **Failback:** quando o coordinator-1 volta, retoma a liderança após o período de escuta e o
+   coordinator-2 regressa a standby.
+5. **Só o líder age:** rondas, pedidos à Central, anúncios `ENERGY_NODE_UNAVAILABLE/RECOVERED` e rondas
+   manuais (`POST /api/rounds` num standby devolve `409 Conflict`).
+
+**Limitação (CAP):** numa partição de rede em que os Coordinators não se vêem mas continuam a ver os nós,
+ambos se considerariam líderes (*split-brain*) e enviariam propostas em duplicado. A protecção completa
+exige um algoritmo de **consenso** (ex.: Raft — o mesmo que o Kafka usa no modo KRaft) ou *fencing tokens*.
+Na escolha entre disponibilidade e consistência da liderança, esta implementação privilegia a
+**disponibilidade**.
 
 ---
 
@@ -187,9 +214,10 @@ O sistema privilegia **disponibilidade e tolerância a partições (AP)** com **
 | Contrato | `EventCodecTest` (2) | JSON ida-e-volta; campos desconhecidos ignorados |
 | Duplicados / atrasos | `EventGuardTest` (3) | Repetidas e antigas ignoradas |
 | Concorrência | `EventGuardTest` (2), `ParticipantRegistryConcurrencyTest` (3), `NetworkStateConcurrencyTest` (1), `AllocationLedgerConcurrencyTest` (2) | 16–100 threads simultâneas: uma aceitação, uma detecção, uma ronda, sem sobre-alocação |
+| Failover | `LeaderElectionTest` (5) | Líder único, standby, failover quando o líder falha, período de escuta, nós não votam |
 | Saga | `AllocationLedgerSagaTest` (3) | Compensação do consumidor e do fornecedor; recusa antes da proposta |
 | Carga | `AllocationEngineLoadTest` (1) | 2 000 nós em milissegundos com conservação de energia |
-| Sistema (scripts) | `failure-test.sh`, `duplicate-test.sh`, `load-test.sh` | `kill -9` com medição de detecção/recuperação; republicação real de mensagens; nós extra em execução |
+| Sistema (scripts) | `failure-test.sh`, `failover-test.sh`, `duplicate-test.sh`, `load-test.sh` | `kill -9` com medição de detecção/recuperação; republicação real de mensagens; nós extra em execução |
 
 ---
 
@@ -197,7 +225,7 @@ O sistema privilegia **disponibilidade e tolerância a partições (AP)** com **
 
 | Limitação | Melhoria possível |
 |-----------|-------------------|
-| Coordinator único (ponto central) | Várias instâncias com eleição de líder; estado partilhado em Redis |
+| Eleição de líder sem consenso (risco de *split-brain* em partições de rede) | Raft / ZooKeeper / *lease* com *fencing token* |
 | Histórico de rondas só em memória (últimas 10) | Registo persistente de operações (ex.: MongoDB ou tabela JPA) |
 | Relógios independentes por nó (hora simulada local) | Coordinator anunciar o intervalo actual, ou sincronização NTP |
 | A alocação é lógica; o estado das baterias não é alterado pela energia trocada | Aplicar as alocações confirmadas no fecho de cada intervalo |

@@ -61,6 +61,21 @@ services:
     depends_on:
       kafka: { condition: service_healthy }
 
+  # 2.º Coordinator em standby (failover activo-passivo):
+  #   docker compose --profile apps --profile ha up -d --build
+  #   docker stop coordinator   → coordinator-2 assume a liderança (~6-9 s)
+  coordinator-2:
+    profiles: ["ha"]
+    build: ./coordinator
+    container_name: coordinator-2
+    ports: ["8079:8079"]
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      COORDINATOR_ID: coordinator-2
+      PORT: 8079
+    depends_on:
+      kafka: { condition: service_healthy }
+
   central:
     profiles: ["apps"]
     build: ./central

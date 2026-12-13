@@ -1,4 +1,8 @@
 energia:
+  # Identidade desta instância. Para alta disponibilidade, arrancar outra com
+  #   --energia.coordinator-id=coordinator-2 --server.port=8079
+  coordinator-id: ${COORDINATOR_ID:coordinator-1}
+  leader-startup-grace-ms: 6000  # ao arrancar, "ouve" a rede antes de se candidatar a líder
   heartbeat-interval-ms: 2000
   failure-timeout-ms: 6000   # 3 heartbeats perdidos → indisponível
   round-interval-ms: 3000    # de quanto em quanto tempo verifica se é preciso nova ronda de alocação
@@ -17,7 +21,7 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       acks: all
     consumer:
-      group-id: coordinator
+      group-id: ${energia.coordinator-id}   # grupo PRÓPRIO por instância → cada Coordinator recebe TODOS os eventos
       auto-offset-reset: latest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer

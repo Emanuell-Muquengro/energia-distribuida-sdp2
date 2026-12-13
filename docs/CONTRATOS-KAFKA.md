@@ -23,7 +23,7 @@ Os tópicos são criados no arranque por qualquer serviço (`KafkaTopicsConfig`)
 
 | Grupo | Quem | Porquê |
 |-------|------|--------|
-| `coordinator` | Coordinator (3 threads por tópico) | As 3 partições são processadas em paralelo |
+| `coordinator-1`, `coordinator-2`… | Cada instância do Coordinator (3 threads por tópico) | **Um grupo por instância** → cada Coordinator recebe todos os eventos e tem o estado completo (failover). As 3 partições são processadas em paralelo |
 | `central` | Central | — |
 | `<node-id>` (ex.: `node-a`) | Cada Consumer Node | **Um grupo por nó** → cada nó recebe **todas** as mensagens do tópico (difusão) e filtra as que lhe dizem respeito |
 
@@ -86,7 +86,7 @@ mudou, marca a rede como "alterada" → nova ronda de alocação em ≤ 3 s.
 | `ENERGY_OFFER_CREATED` | `offerId`, `providerId`, `kwh`, `inReplyToRequestId` | Central → Coordinator |
 
 ```json
-{"requestId":"R7-mbx3k2-REQ","requesterId":"coordinator","kwh":2.3,"priority":3}
+{"requestId":"R7-mbx3k2-REQ","requesterId":"coordinator-1","kwh":2.3,"priority":3}
 {"offerId":"a81f09c2","providerId":"central","kwh":2.3,"inReplyToRequestId":"R7-mbx3k2-REQ"}
 ```
 
@@ -124,9 +124,9 @@ mudou, marca a rede como "alterada" → nova ronda de alocação em ≤ 3 s.
 
 | Evento | Payload | Quando |
 |--------|---------|--------|
-| `NODE_HEARTBEAT` | `role`, `name` | Todos os participantes, a cada **2 s** |
-| `ENERGY_NODE_UNAVAILABLE` | `nodeId`, `lastSeen` | Coordinator, após **6 s** sem heartbeat (3 perdidos) |
-| `ENERGY_NODE_RECOVERED` | `nodeId` | Coordinator, ao receber heartbeat de um nó indisponível |
+| `NODE_HEARTBEAT` | `role`, `name` | Todos os participantes, a cada **2 s**. Os heartbeats com `role = COORDINATOR` servem também para a **eleição de líder** |
+| `ENERGY_NODE_UNAVAILABLE` | `nodeId`, `lastSeen` | Coordinator **líder**, após **6 s** sem heartbeat (3 perdidos) |
+| `ENERGY_NODE_RECOVERED` | `nodeId` | Coordinator **líder**, ao receber heartbeat de um nó indisponível |
 
 `NODE_HEARTBEAT` e `ENERGY_NODE_RECOVERED` são extensões nossas aos eventos sugeridos no enunciado,
 necessárias para a detecção e recuperação de falhas.
