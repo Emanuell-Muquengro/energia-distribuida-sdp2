@@ -31,7 +31,7 @@ public class NetworkController {
                 .map(p -> {
                     NodeEnergyState s = network.get(p.id()).orElse(NodeEnergyState.empty(p.id(), p.role()));
                     List<PriorityDemand> unmet = s.unmetByPriority();
-                    return new NetworkNodeView(p.id(), p.name(), p.role(), p.available(), p.lastSeen(),
+                    return new NetworkNodeView(p.id(), p.name(), p.role(), p.url(), p.available(), p.lastSeen(),
                             s.producedKwh(), s.consumedKwh(), s.storedKwh(), s.storageCapacityKwh(),
                             s.surplusKwh(), s.deficitKwh(), unmet);
                 })

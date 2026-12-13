@@ -1,0 +1,123 @@
+<div class="page-head">
+  <h1>Comunidade energética</h1>
+  <div class="head-right">
+    @if (leader(); as l) {
+      <span class="pill ok">👑 Líder: {{ l.leaderId ?? l.instanceId }}</span>
+      <span class="muted small">{{ leaderUrl() }}</span>
+    }
+    <button class="primary" (click)="forceRound()">Forçar reavaliação</button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert">⚠️ {{ error() }} — a tentar de novo…</div>
+}
+
+<section class="cards">
+  <div class="card">
+    <div class="lbl">Participantes disponíveis</div>
+    <div class="val">{{ availableCount() }}</div>
+    <div class="sub">de {{ nodes().length }} conhecidos</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Excedente total (nós)</div>
+    <div class="val green">{{ totalSurplus() | number: '1.0-3' }} kWh</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Défice total (nós)</div>
+    <div class="val red">{{ totalDeficit() | number: '1.0-3' }} kWh</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Reserva central disponível</div>
+    <div class="val blue">
+      @if (central(); as c) {
+        {{ c.available ? (c.surplusKwh | number: '1.0-3') + ' kWh' : 'indisponível' }}
+      } @else { — }
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Participantes</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Participante</th><th>Papel</th><th>Estado</th>
+        <th class="num">Produção</th><th class="num">Consumo</th><th class="num">Bateria</th>
+        <th class="num">Excedente</th><th class="num">Défice</th><th>Por satisfazer</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (n of nodes(); track n.id) {
+        <tr [class.dim]="!n.available">
+          <td>
+            @if (n.role === 'CONSUMER_NODE') {
+              <a [routerLink]="['/nodes', n.id]"><strong>{{ n.name }}</strong></a>
+            } @else if (n.role === 'CENTRAL') {
+              <a routerLink="/central"><strong>{{ n.name }}</strong></a>
+            } @else {
+              <strong>{{ n.name }}</strong>
+            }
+            <span class="muted"> {{ n.id }}</span>
+          </td>
+          <td>{{ roleLabel(n.role) }}</td>
+          <td><span class="pill" [class.ok]="n.available" [class.bad]="!n.available">
+            {{ n.available ? 'disponível' : 'indisponível' }}</span></td>
+          <td class="num">{{ n.producedKwh | number: '1.0-3' }}</td>
+          <td class="num">{{ n.consumedKwh | number: '1.0-3' }}</td>
+          <td class="num">{{ n.storageCapacityKwh ? n.storedKwh + ' / ' + n.storageCapacityKwh : '—' }}</td>
+          <td class="num green">{{ n.surplusKwh ? (n.surplusKwh | number: '1.0-3') : '—' }}</td>
+          <td class="num red">{{ n.deficitKwh ? (n.deficitKwh | number: '1.0-3') : '—' }}</td>
+          <td>
+            @for (u of n.unmetByPriority; track u.priority) { <span class="tag">P{{ u.priority }}: {{ u.kwh }}</span> }
+            @empty { — }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="9" class="muted">À espera de participantes…</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Última ronda de alocação</h2>
+  @if (round(); as r) {
+    <p class="muted small">{{ r.roundId }} às {{ r.startedAt | date: 'HH:mm:ss' }} · motivo: {{ r.reason }}</p>
+
+    @if (r.centralRequestedKwh > 0) {
+      <div class="card inline">🏭 Pedido à reserva central: <strong>{{ r.centralRequestedKwh | number: '1.0-3' }} kWh</strong>
+        · oferta: <strong>{{ r.centralOfferedKwh === null ? 'a aguardar…' : (r.centralOfferedKwh | number: '1.0-3') + ' kWh' }}</strong></div>
+    }
+    @if (r.status === 'WAITING_CENTRAL') {
+      <div class="card inline">A aguardar resposta da Central…</div>
+    } @else if (r.unmet.length) {
+      <div class="alert">
+        ⚠️ <strong>Insuficiência energética</strong> ({{ r.note }}) — sem energia:
+        @for (u of r.unmet; track $index) { <span class="tag">{{ u.nodeId }} P{{ u.priority }}: {{ u.kwh }} kWh</span> }
+        · total por satisfazer: <strong>{{ r.unmetKwh | number: '1.0-3' }} kWh</strong>.
+        As prioridades mais baixas foram cortadas primeiro.
+      </div>
+    } @else {
+      <div class="okbox">✅ {{ r.note || 'Sem défices na rede' }}</div>
+    }
+
+    <table>
+      <thead><tr><th>De</th><th>Para</th><th class="num">kWh</th><th>Prioridade</th><th>Estado</th><th>Observação</th></tr></thead>
+      <tbody>
+        @for (a of r.allocations; track a.allocationId) {
+          <tr>
+            <td>{{ a.providerId }}</td><td>{{ a.consumerId }}</td>
+            <td class="num">{{ a.kwh }}</td><td>P{{ a.priority }}</td>
+            <td><span class="pill" [class]="a.status">{{ statusLabel(a.status) }}</span></td>
+            <td class="muted">{{ a.reason ?? '' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="muted">Nenhuma alocação nesta ronda.</td></tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="muted">Ainda não houve nenhuma ronda.</p>
+  }
+</section>

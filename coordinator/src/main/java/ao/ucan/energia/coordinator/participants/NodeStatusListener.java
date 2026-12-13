@@ -63,7 +63,7 @@ public class NodeStatusListener {
         Heartbeat hb = codec.payload(event, Heartbeat.class);
         // Usamos o relógio do Coordinator (Instant.now()) e não o do emissor:
         // os relógios de máquinas diferentes nunca estão perfeitamente sincronizados.
-        boolean recovered = registry.recordHeartbeat(event.sourceId(), hb.role(), hb.name(), Instant.now());
+        boolean recovered = registry.recordHeartbeat(event.sourceId(), hb.role(), hb.name(), hb.url(), Instant.now());
 
         if (recovered) {
             log.info("✅ {} ({}) RECUPEROU", event.sourceId(), hb.name());

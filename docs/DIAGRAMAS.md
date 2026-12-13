@@ -21,10 +21,11 @@ flowchart LR
     CO2["Coordinator (standby)<br/>mesmo estado<br/>assume se o líder falhar"]
     CE["Production & Reserve Central<br/>produção e reserva simuladas"]
 
-    U(("Utilizador")) -->|HTTP| A
-    U -->|HTTP| B
-    U -->|HTTP dashboard| CO
-    U -->|HTTP PUT /api/central| CE
+    U(("Utilizador")) --> FE["Frontend Angular<br/>:4200"]
+    FE -->|REST| A
+    FE -->|REST| B
+    FE -->|REST /api/network, /api/leader| CO
+    FE -->|REST /api/central| CE
 
     A <-->|eventos| K
     B <-->|eventos| K

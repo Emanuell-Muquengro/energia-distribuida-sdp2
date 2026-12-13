@@ -8,6 +8,15 @@ Production & Reserve Central, como **processos independentes** que comunicam por
 - [Contratos Kafka (tópicos, chaves, eventos, payloads, regras)](docs/CONTRATOS-KAFKA.md)
 - [Diagramas (arquitectura, implantação, domínio, sequências, estados)](docs/DIAGRAMAS.md)
 
+## Interface (Angular)
+Aplicação Angular em [`frontend/`](frontend/README.md) — dashboard da rede, gestão de dispositivos de cada nó
+e parâmetros da Central:
+```bash
+cd frontend && npm install && npx ng serve     # http://localhost:4200
+```
+Os nós são **descobertos automaticamente**: cada nó anuncia o seu URL no heartbeat (Kafka), o Coordinator
+expõe-no em `/api/network`, e o frontend usa-o. As páginas HTML simples de cada serviço continuam disponíveis.
+
 ## Stack
 - Java 21, Spring Boot 4.1.2 (Jackson 3, Spring Kafka 4)
 - Apache Kafka 4.1 (modo KRaft) + Kafka UI
@@ -19,6 +28,7 @@ Production & Reserve Central, como **processos independentes** que comunicam por
 | `contracts`     | —     | Biblioteca partilhada: envelope, tipos de evento, payloads, tópicos, publicação e protecção contra duplicados/atrasados |
 | `coordinator`   | 8080  | Recolhe estado, detecta falhas, (etapa 3) calcula alocações |
 | `consumer-node` | 8081+ | Unidade independente com dispositivos (consumo, produção, armazenamento) |
+| `frontend`      | 4200  | Interface Angular (dashboard, nós, Central) |
 | `central`       | 8090  | Produção e reserva central simuladas |
 
 ## Como correr

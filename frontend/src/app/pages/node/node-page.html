@@ -1,0 +1,145 @@
+<div class="page-head">
+  <h1>{{ nodeName() || id() }} <span class="muted small">{{ id() }} · {{ baseUrl() }}</span></h1>
+  <div class="head-right">
+    @if (simulation(); as s) {
+      <span class="muted">Hora: <strong>{{ s.hour }}h</strong> ({{ s.simulated ? 'simulada' : 'real' }})</span>
+    }
+    <input type="number" min="0" max="23" placeholder="0-23" class="narrow" [value]="hourInput ?? ''"
+           (input)="hourInput = $any($event.target).value === '' ? null : +$any($event.target).value">
+    <button (click)="setHour()">Simular hora</button>
+    <button (click)="resetHour()">Hora real</button>
+  </div>
+</div>
+
+<p><a routerLink="/">← voltar ao dashboard</a></p>
+
+@if (error()) { <div class="alert">⚠️ {{ error() }}</div> }
+@if (!available()) { <div class="alert">Este nó está INDISPONÍVEL para o Coordinator (sem heartbeats).</div> }
+
+@if (balance(); as b) {
+  <section>
+    <h2>Balanço energético (intervalo de {{ b.intervalHours }} h)</h2>
+    <div class="cards">
+      <div class="card"><div class="lbl">Produção</div><div class="val">{{ b.producedKwh }} kWh</div>
+        <div class="sub">{{ b.currentProductionKw }} kW de {{ b.productionCapacityKw }} kW</div></div>
+      <div class="card"><div class="lbl">Consumo</div><div class="val">{{ b.consumedKwh }} kWh</div>
+        <div class="sub">procura média {{ b.demandKw }} kW</div></div>
+      <div class="card"><div class="lbl">Bateria</div><div class="val">{{ b.storedKwh }} / {{ b.storageCapacityKwh }} kWh</div>
+        <div class="sub">
+          @if (b.chargeKwh > 0) { a carregar +{{ b.chargeKwh }} kWh }
+          @else if (b.dischargeKwh > 0) { a descarregar −{{ b.dischargeKwh }} kWh }
+          @else { reserva {{ b.minReserveKwh }} kWh }
+        </div></div>
+      <div class="card"><div class="lbl">Resultado</div>
+        <div class="val" [class.green]="b.status === 'SURPLUS'" [class.red]="b.status === 'DEFICIT'" [class.blue]="b.status === 'BALANCED'">
+          @switch (b.status) {
+            @case ('SURPLUS') { +{{ b.surplusKwh }} kWh }
+            @case ('DEFICIT') { −{{ b.deficitKwh }} kWh }
+            @default { Equilibrado }
+          }
+        </div>
+        <div class="sub">
+          @if (b.status === 'DEFICIT') {
+            em falta: @for (u of b.unmetByPriority; track u.priority) { P{{ u.priority }}: {{ u.kwh }} }
+          } @else if (b.status === 'SURPLUS') { excedente disponível para a rede }
+          @else { necessidades locais cobertas }
+        </div></div>
+    </div>
+  </section>
+}
+
+@if (ledger(); as l) {
+  <section>
+    <h2>Partilha na rede @if (l.roundId) { <span class="muted small">· ronda {{ l.roundId }}</span> }</h2>
+    <div class="cards">
+      <div class="card"><div class="lbl">Recebido da rede</div><div class="val green">{{ l.receivedKwh }} kWh</div>
+        <div class="sub">@for (a of l.incoming; track a.allocationId) { {{ a.providerId }}: {{ a.kwh }} (P{{ a.priority }}) } @empty { — }</div></div>
+      <div class="card"><div class="lbl">Enviado para a rede</div><div class="val blue">{{ l.sentKwh }} kWh</div>
+        <div class="sub">@for (a of l.outgoing; track a.allocationId) { {{ a.consumerId }}: {{ a.kwh }} } @empty { — }</div></div>
+      <div class="card"><div class="lbl">Ainda em falta</div>
+        <div class="val" [class.red]="stillMissing() > 0" [class.green]="stillMissing() === 0">{{ stillMissing() }} kWh</div>
+        <div class="sub">défice local − recebido</div></div>
+    </div>
+    @for (c of l.compensations; track $index) { <p class="amber">↩️ Compensação (Saga): {{ c }}</p> }
+  </section>
+}
+
+<section>
+  <h2>Dispositivos</h2>
+  <table>
+    <thead><tr><th>Nome</th><th>Tipo</th><th>Características</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+      @for (d of devices(); track d.id) {
+        <tr>
+          <td>{{ d.name }}</td>
+          <td>{{ typeLabel(d.type) }}</td>
+          <td>{{ describe(d) }}</td>
+          <td><span class="pill" [class.ok]="d.status === 'ACTIVE'" [class.bad]="d.status === 'UNAVAILABLE'">{{ statusLabel(d.status) }}</span></td>
+          <td class="actions">
+            <button (click)="toggle(d)">{{ d.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}</button>
+            <button (click)="edit(d)">Editar</button>
+            <button class="danger" (click)="remove(d)">Remover</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="muted">Sem dispositivos — adicione o primeiro abaixo.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>{{ editingId() === null ? 'Adicionar dispositivo' : 'Editar dispositivo' }}</h2>
+  <form class="panel" [formGroup]="form" (ngSubmit)="save()">
+    <div class="row">
+      <label>Nome <input formControlName="name" placeholder="ex.: Ar condicionado"></label>
+      <label>Tipo
+        <select formControlName="type">
+          <option value="CONSUMPTION">Consumo</option>
+          <option value="PRODUCTION">Produção</option>
+          <option value="STORAGE">Armazenamento</option>
+        </select>
+      </label>
+      <label>Estado
+        <select formControlName="status">
+          <option value="ACTIVE">Activo</option>
+          <option value="INACTIVE">Inactivo</option>
+          <option value="UNAVAILABLE">Indisponível</option>
+        </select>
+      </label>
+    </div>
+
+    @switch (selectedType()) {
+      @case ('CONSUMPTION') {
+        <div class="row">
+          <label>Potência (kW) <input type="number" step="0.01" formControlName="powerKw"></label>
+          <label>Prioridade (1 = máxima) <input type="number" min="1" max="5" formControlName="priority"></label>
+          <label>Das (h) <input type="number" min="0" max="24" formControlName="startHour"></label>
+          <label>Às (h) <input type="number" min="0" max="24" formControlName="endHour"></label>
+          <label>Fracção de uso (0-1) <input type="number" step="0.05" formControlName="dutyCycle"></label>
+        </div>
+      }
+      @case ('PRODUCTION') {
+        <div class="row">
+          <label>Capacidade (kW) <input type="number" step="0.01" formControlName="capacityKw"></label>
+          <label>Produção actual (kW) <input type="number" step="0.01" formControlName="currentProductionKw"></label>
+        </div>
+      }
+      @case ('STORAGE') {
+        <div class="row">
+          <label>Capacidade (kWh) <input type="number" step="0.1" formControlName="capacityKwh"></label>
+          <label>Armazenada (kWh) <input type="number" step="0.1" formControlName="storedKwh"></label>
+          <label>Reserva mínima (kWh) <input type="number" step="0.1" formControlName="minReserveKwh"></label>
+          <label>Limite de carga (kW) <input type="number" step="0.1" formControlName="maxChargeKw"></label>
+          <label>Limite de descarga (kW) <input type="number" step="0.1" formControlName="maxDischargeKw"></label>
+        </div>
+      }
+    }
+
+    <div class="row-buttons">
+      <button class="primary" type="submit" [disabled]="form.invalid">{{ editingId() === null ? 'Adicionar' : 'Guardar' }}</button>
+      <button type="button" (click)="resetForm()">Limpar</button>
+      @if (message()) { <span class="green">{{ message() }}</span> }
+    </div>
+  </form>
+</section>

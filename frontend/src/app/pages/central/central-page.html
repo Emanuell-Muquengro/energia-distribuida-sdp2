@@ -1,0 +1,35 @@
+<div class="page-head"><h1>Production &amp; Reserve Central</h1></div>
+<p><a routerLink="/">← voltar ao dashboard</a></p>
+
+@if (error()) { <div class="alert">⚠️ {{ error() }}</div> }
+
+@if (view(); as v) {
+  <section class="cards">
+    <div class="card"><div class="lbl">Disponível para a rede (por intervalo)</div><div class="val blue">{{ v.availableKwh }} kWh</div>
+      <div class="sub">min(limite, produção + armazenado − reserva)</div></div>
+    <div class="card"><div class="lbl">Produção</div><div class="val">{{ v.settings.currentProductionKw }} / {{ v.settings.capacityKw }} kW</div></div>
+    <div class="card"><div class="lbl">Armazenamento</div><div class="val">{{ v.settings.storedKwh }} / {{ v.settings.storageCapacityKwh }} kWh</div>
+      <div class="sub">reserva mínima {{ v.settings.minReserveKwh }} kWh</div></div>
+    <div class="card"><div class="lbl">Limite de fornecimento</div><div class="val">{{ v.settings.supplyLimitKw }} kW</div></div>
+  </section>
+}
+
+<section>
+  <h2>Parâmetros (alteráveis em execução)</h2>
+  <form class="panel" [formGroup]="form" (ngSubmit)="save()">
+    <div class="row">
+      <label>Capacidade de produção (kW) <input type="number" step="0.1" formControlName="capacityKw"></label>
+      <label>Produção actual (kW) <input type="number" step="0.1" formControlName="currentProductionKw"></label>
+      <label>Capacidade de armazenamento (kWh) <input type="number" step="0.1" formControlName="storageCapacityKwh"></label>
+      <label>Energia armazenada (kWh) <input type="number" step="0.1" formControlName="storedKwh"></label>
+      <label>Reserva mínima (kWh) <input type="number" step="0.1" formControlName="minReserveKwh"></label>
+      <label>Limite de fornecimento (kW) <input type="number" step="0.1" formControlName="supplyLimitKw"></label>
+    </div>
+    <div class="row-buttons">
+      <button class="primary" type="submit" [disabled]="form.invalid">Guardar</button>
+      <button type="button" (click)="presetInsufficiency()">Cenário: insuficiência</button>
+      <button type="button" (click)="presetDefault()">Valores por defeito</button>
+      @if (message()) { <span class="green">{{ message() }}</span> }
+    </div>
+  </form>
+</section>

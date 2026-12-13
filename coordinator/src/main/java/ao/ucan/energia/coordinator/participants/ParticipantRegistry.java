@@ -28,12 +28,16 @@ public class ParticipantRegistry {
      * @return true se o participante estava INDISPONÍVEL e acabou de recuperar.
      */
     public boolean recordHeartbeat(String id, ParticipantRole role, String name, Instant seenAt) {
+        return recordHeartbeat(id, role, name, null, seenAt);
+    }
+
+    public boolean recordHeartbeat(String id, ParticipantRole role, String name, String url, Instant seenAt) {
         AtomicBoolean recovered = new AtomicBoolean(false);
         participants.compute(id, (key, old) -> {
             if (old != null && !old.available()) {
                 recovered.set(true);
             }
-            return new ParticipantStatus(id, role, name, seenAt, true);
+            return new ParticipantStatus(id, role, name, url, seenAt, true);
         });
         return recovered.get();
     }
@@ -47,7 +51,7 @@ public class ParticipantRegistry {
         participants.computeIfPresent(id, (key, old) -> {
             if (old.available() && old.lastSeen().isBefore(deadline)) {
                 changed.set(old);
-                return new ParticipantStatus(old.id(), old.role(), old.name(), old.lastSeen(), false);
+                return new ParticipantStatus(old.id(), old.role(), old.name(), old.url(), old.lastSeen(), false);
             }
             return old;
         });

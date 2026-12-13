@@ -18,6 +18,10 @@ server:
 spring:
   application:
     name: central
+  task:
+    scheduling:
+      pool:
+        size: 4        # várias threads: um heartbeat bloqueado (Kafka em baixo) não pára a eleição nem a detecção de falhas
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     producer:

@@ -40,8 +40,14 @@ public class LeaderElection {
 
     private final ParticipantRegistry registry;
     private final ParticipantIdentity me;
-    private final Instant startedAt = Instant.now();
     private final long startupGraceMs;
+
+    /**
+     * Início do período de escuta. NÃO é o instante em que o objecto é criado: o arranque do Spring
+     * demora vários segundos e, nesse tempo, ainda não estamos a receber heartbeats do Kafka.
+     * Começa na PRIMEIRA avaliação, que só corre depois de a aplicação estar pronta.
+     */
+    private Instant listeningSince;
 
     private boolean leader;
     private boolean takeoverPending;
@@ -56,7 +62,10 @@ public class LeaderElection {
 
     @Scheduled(fixedRate = 1000)
     public synchronized void evaluate() {
-        if (Instant.now().isBefore(startedAt.plusMillis(startupGraceMs))) {
+        if (listeningSince == null) {
+            listeningSince = Instant.now();
+        }
+        if (isListening()) {
             currentLeaderId = otherAvailableCoordinators().stream().findFirst().orElse(null);
             return; // ainda a "ouvir" a rede
         }
@@ -89,9 +98,11 @@ public class LeaderElection {
     }
 
     public synchronized LeaderView view() {
-        List<String> others = otherAvailableCoordinators();
-        boolean listening = Instant.now().isBefore(startedAt.plusMillis(startupGraceMs));
-        return new LeaderView(me.id(), leader, currentLeaderId, listening, others);
+        return new LeaderView(me.id(), leader, currentLeaderId, isListening(), otherAvailableCoordinators());
+    }
+
+    private boolean isListening() {
+        return listeningSince == null || Instant.now().isBefore(listeningSince.plusMillis(startupGraceMs));
     }
 
     private List<String> otherAvailableCoordinators() {

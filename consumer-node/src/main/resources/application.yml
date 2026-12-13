@@ -14,6 +14,10 @@ server:
 spring:
   application:
     name: consumer-node
+  task:
+    scheduling:
+      pool:
+        size: 4        # várias threads: um heartbeat bloqueado (Kafka em baixo) não pára a eleição nem a detecção de falhas
   # Base de dados PRÓPRIA de cada nó (ficheiro ./data/<node-id>.mv.db) — sobrevive a reinícios
   datasource:
     url: jdbc:h2:file:./data/${energia.node-id}

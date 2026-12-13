@@ -124,7 +124,7 @@ mudou, marca a rede como "alterada" → nova ronda de alocação em ≤ 3 s.
 
 | Evento | Payload | Quando |
 |--------|---------|--------|
-| `NODE_HEARTBEAT` | `role`, `name` | Todos os participantes, a cada **2 s**. Os heartbeats com `role = COORDINATOR` servem também para a **eleição de líder** |
+| `NODE_HEARTBEAT` | `role`, `name`, `url` | Todos os participantes, a cada **2 s**. Os heartbeats com `role = COORDINATOR` servem também para a **eleição de líder** |
 | `ENERGY_NODE_UNAVAILABLE` | `nodeId`, `lastSeen` | Coordinator **líder**, após **6 s** sem heartbeat (3 perdidos) |
 | `ENERGY_NODE_RECOVERED` | `nodeId` | Coordinator **líder**, ao receber heartbeat de um nó indisponível |
 

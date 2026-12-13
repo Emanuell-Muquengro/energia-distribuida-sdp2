@@ -25,6 +25,7 @@ directas entre serviços, nem base de dados partilhada.
 | **Consumer Node** | N (mínimo 2) | Gere dispositivos de consumo, produção e armazenamento; calcula o balanço local; publica o seu estado; aceita/recusa alocações | Base H2 própria (`./data/<node-id>`) |
 | **Coordinator** | 1 ou mais (1 líder + N em standby) | Recolhe o estado da rede; detecta falhas; calcula alocações por prioridade; pede energia à Central; regista rondas | Memória (reconstruível a partir dos eventos) |
 | **Production & Reserve Central** | 1 | Produção e reserva central simuladas; responde a pedidos com ofertas | Memória + configuração |
+| **Frontend Angular** | 1 | Interface: dashboard da rede, gestão de dispositivos de cada nó, parâmetros da Central | Nenhum (lê as APIs REST) |
 | **Apache Kafka** | 1 broker (KRaft) | Transporte de eventos entre todos os componentes | Logs de tópicos |
 
 ---
@@ -39,6 +40,7 @@ directas entre serviços, nem base de dados partilhada.
 | Jackson | 3 | Serialização JSON dos eventos |
 | Spring Data JPA + H2 | — | Persistência dos dispositivos em cada nó |
 | Apache Kafka | 4.1 (KRaft) | Broker de mensagens (sem Zookeeper) |
+| Angular | 21 | Frontend (standalone components, signals, reactive forms, HttpClient/RxJS) |
 | Docker Compose | v2 | Ambiente de execução reproduzível |
 | JUnit | 6 | Testes |
 
@@ -54,6 +56,7 @@ energia-distribuida/
 ├── consumer-node/   device/ (CRUD JPA) · balance/ (cálculo) · network/ (alocações + Saga) · web/
 ├── coordinator/     participants/ (heartbeat, falhas) · network/ (estado da rede) · allocation/ (motor + rondas)
 ├── central/         estado, pedidos/ofertas, configuração em tempo de execução
+├── frontend/        Angular: core/ (serviços HTTP, modelos) · pages/ (dashboard, nó, central)
 ├── scripts/         arranque da rede, testes de falha, duplicados e carga
 └── docs/            esta documentação
 ```
@@ -80,6 +83,7 @@ negócio, transacções) → **Repository** (Spring Data JPA). Injecção de dep
 | D10 | **Detecção de falhas por heartbeat + timeout** | *Health check* HTTP | Não exige conhecer endereços dos nós; funciona só com Kafka |
 | D11 | **Sem Spring Cloud (Eureka, Gateway, Circuit Breaker, Feign)** | Usar como na aula | Essas ferramentas resolvem problemas de chamadas **HTTP síncronas** entre serviços, que este sistema não tem. Os mesmos conceitos aparecem na forma Kafka (ver tabela abaixo) |
 | D12 | **Monorepo multi-módulo** | Repositórios separados | Projecto individual; o compilador garante a consistência do contrato. A execução é igualmente independente |
+| D14 | **Frontend Angular único** que descobre os nós através do Coordinator | Uma página por serviço; lista fixa de nós no frontend | Uma só interface para a rede; adicionar nós continua a não exigir alterar código (nem do frontend): cada nó anuncia o seu URL no heartbeat. O frontend segue o Coordinator líder (failover no cliente). CORS configurado em cada serviço |
 | D13 | **Failover activo-passivo do Coordinator** com eleição pelo menor id | Coordinator único; vários no mesmo grupo Kafka; consenso (Raft) | O enunciado admite "mínimo 1". Vários Coordinators no **mesmo** grupo dividiriam as partições e cada um veria só parte da rede; por isso cada instância tem o **seu** grupo (estado completo, *hot standby*) e só o líder age. A eleição usa os heartbeats existentes, sem mensagens extra |
 
 **Conceitos da aula e onde aparecem neste sistema (D11):**

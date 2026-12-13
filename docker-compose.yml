@@ -130,6 +130,13 @@ services:
     depends_on:
       kafka: { condition: service_healthy }
 
+  # Frontend Angular servido por nginx → http://localhost:4200
+  frontend:
+    profiles: ["apps"]
+    build: ./frontend
+    container_name: frontend
+    ports: ["4200:80"]
+
 volumes:
   node-a-data:
   node-b-data:
