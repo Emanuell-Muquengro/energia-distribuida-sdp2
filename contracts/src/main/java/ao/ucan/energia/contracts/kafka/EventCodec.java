@@ -4,6 +4,7 @@ import ao.ucan.energia.contracts.events.EventEnvelope;
 import ao.ucan.energia.contracts.events.EventType;
 import ao.ucan.energia.contracts.events.ParticipantIdentity;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -17,9 +18,12 @@ import java.util.UUID;
 @Component
 public class EventCodec {
 
-    // Jackson 3: suporta records e java.time (Instant) sem configuração extra,
-    // e ignora campos desconhecidos (útil quando o contrato evolui).
-    private final JsonMapper mapper = JsonMapper.builder().build();
+    // Jackson 3: suporta records e java.time (Instant) sem configuração extra.
+    // Ignoramos campos desconhecidos EXPLICITAMENTE: se um emissor usar uma versão mais nova
+    // do contrato (com campos a mais), os outros continuam a conseguir ler (evolução do contrato).
+    private final JsonMapper mapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     /** Cria um envelope novo com eventId único e o payload convertido para JSON. */
     public EventEnvelope wrap(EventType type, ParticipantIdentity source, long sequence,

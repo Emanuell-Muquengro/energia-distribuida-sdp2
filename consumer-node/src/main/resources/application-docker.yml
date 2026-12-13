@@ -1,0 +1,9 @@
+# Profile "docker": activado em docker-compose.yml com SPRING_PROFILES_ACTIVE=docker.
+# Só contém o que MUDA dentro dos containers; o resto vem do application.yml.
+spring:
+  kafka:
+    bootstrap-servers: kafka:29092   # dentro da rede Docker o broker chama-se "kafka" (não localhost)
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level %logger{20} : %msg%n"

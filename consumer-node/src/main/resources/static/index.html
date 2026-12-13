@@ -65,6 +65,7 @@
       <div class="card"><div class="lbl">Enviado para a rede</div><div class="val BALANCED" id="sent">0 kWh</div><div class="sub" id="sentTo"></div></div>
       <div class="card"><div class="lbl">Ainda em falta</div><div class="val" id="stillMissing">0 kWh</div><div class="sub">défice local − recebido</div></div>
     </div>
+    <div id="compensations" style="margin-top:10px; color:var(--amber); font-size:14px"></div>
   </section>
 
   <section>
@@ -157,6 +158,7 @@ async function refresh() {
     document.getElementById('receivedFrom').textContent = led.incoming.map(a => `${a.providerId}: ${a.kwh} (P${a.priority})`).join(', ') || '—';
     document.getElementById('sent').textContent = led.sentKwh + ' kWh';
     document.getElementById('sentTo').textContent = led.outgoing.map(a => `${a.consumerId}: ${a.kwh}`).join(', ') || '—';
+    document.getElementById('compensations').innerHTML = (led.compensations || []).map(c => '↩️ Compensação (Saga): ' + c).join('<br>');
     const missing = Math.max(0, Math.round((b.deficitKwh - led.receivedKwh) * 1000) / 1000);
     const m = document.getElementById('stillMissing');
     m.textContent = missing + ' kWh'; m.className = 'val ' + (missing > 0 ? 'DEFICIT' : 'SURPLUS');

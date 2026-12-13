@@ -16,8 +16,12 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Recebe as propostas de alocação do Coordinator e responde com ENERGY_ALLOCATION_CONFIRMED.
- * Cada nó recebe TODAS as propostas (grupo Kafka próprio) e só reage às que lhe dizem respeito.
+ * Participação do nó nas alocações (tópico energy.allocations):
+ *  - ENERGY_ALLOCATION_PROPOSED  → aceita ou recusa e responde com ENERGY_ALLOCATION_CONFIRMED
+ *  - ENERGY_ALLOCATION_CONFIRMED de OUTRO participante com accepted=false → COMPENSAÇÃO (Saga)
+ *
+ * Saga coreografada: não há um orquestrador a mandar desfazer; cada participante
+ * observa os eventos dos outros e desfaz a sua parte quando a operação conjunta falha.
  */
 @Component
 public class AllocationListener {
@@ -44,9 +48,14 @@ public class AllocationListener {
     @KafkaListener(topics = Topics.ALLOCATIONS)
     public void onMessage(String json) {
         EventEnvelope event = codec.fromJson(json);
-        if (event.type() != EventType.ENERGY_ALLOCATION_PROPOSED) {
-            return;
+        if (event.type() == EventType.ENERGY_ALLOCATION_PROPOSED) {
+            onProposal(event);
+        } else if (event.type() == EventType.ENERGY_ALLOCATION_CONFIRMED) {
+            onConfirmation(event);
         }
+    }
+
+    private void onProposal(EventEnvelope event) {
         AllocationProposed a = codec.payload(event, AllocationProposed.class);
         boolean iAmProvider = me.id().equals(a.providerId());
         boolean iAmConsumer = me.id().equals(a.consumerId());
@@ -66,10 +75,27 @@ public class AllocationListener {
             log.info(ok ? "📤 Vou enviar {} kWh a {} (ronda {})" : "⛔ Recusei enviar {} kWh a {} (ronda {})",
                     a.kwh(), a.consumerId(), a.roundId());
         } else {
-            ledger.recordIncoming(a);
-            confirm(a, true, "recebido");
-            log.info("📥 Vou receber {} kWh de {} (prioridade {}, ronda {})", a.kwh(), a.providerId(), a.priority(), a.roundId());
+            boolean ok = ledger.recordIncoming(a);
+            confirm(a, ok, ok ? "recebido" : "alocação já cancelada pelo fornecedor");
+            if (ok) {
+                log.info("📥 Vou receber {} kWh de {} (prioridade {}, ronda {})", a.kwh(), a.providerId(), a.priority(), a.roundId());
+            } else {
+                log.info("↩️ Proposta {} chegou depois da recusa do fornecedor — ignorada", a.allocationId());
+            }
         }
+    }
+
+    /** SAGA: o outro participante recusou → desfazemos a nossa parte da alocação. */
+    private void onConfirmation(EventEnvelope event) {
+        AllocationConfirmed c = codec.payload(event, AllocationConfirmed.class);
+        if (c.accepted() || me.id().equals(c.participantId())) {
+            return;
+        }
+        if (guard.check(event) != EventGuard.Verdict.ACCEPT) {
+            return;
+        }
+        ledger.compensate(c.allocationId(), c.participantId())
+                .ifPresent(what -> log.warn("↩️ COMPENSAÇÃO (Saga): {}", what));
     }
 
     private void confirm(AllocationProposed a, boolean accepted, String reason) {
