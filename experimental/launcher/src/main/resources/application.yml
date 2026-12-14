@@ -1,0 +1,11 @@
+# Launcher: arranca/pára processos de Consumer Nodes a pedido da interface.
+# Deve ser executado a partir da RAIZ do projecto (para encontrar o JAR e escrever em logs/ e data/).
+server:
+  port: 8070
+  address: 127.0.0.1        # SÓ aceita pedidos deste computador (segurança: arranca processos!)
+
+launcher:
+  node-jar: consumer-node/target/consumer-node-1.0.0.jar
+  max-nodes: 10
+  reserved-ports: 4200,8070,8079,8080,8085,8090,9092   # portas usadas por outros componentes
+  cors-allowed-origins: http://localhost:4200

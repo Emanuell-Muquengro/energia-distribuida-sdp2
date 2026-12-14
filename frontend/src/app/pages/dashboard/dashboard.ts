@@ -7,6 +7,7 @@ import { CONFIG } from '../../core/config';
 import { CoordinatorService } from '../../core/coordinator.service';
 import { NetworkNode, RoundView } from '../../core/models';
 import { errorMessage } from '../../core/errors';
+import { LauncherPanel } from '../../experimental/launcher-panel';
 
 /**
  * Dashboard da rede: participantes, excedentes/défices, última ronda de alocação e líder.
@@ -14,7 +15,7 @@ import { errorMessage } from '../../core/errors';
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [DecimalPipe, DatePipe, RouterLink],
+  imports: [DecimalPipe, DatePipe, RouterLink, LauncherPanel],
   templateUrl: './dashboard.html',
 })
 export class Dashboard {

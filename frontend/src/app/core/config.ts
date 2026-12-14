@@ -7,5 +7,6 @@
 export const CONFIG = {
   coordinators: ['http://localhost:8080', 'http://localhost:8079'],
   central: 'http://localhost:8090',
+  launcher: 'http://localhost:8070',   // EXPERIMENTAL: só usado se o Launcher estiver a correr
   refreshMs: 2000,
 };
