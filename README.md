@@ -47,7 +47,7 @@ java -jar consumer-node/target/consumer-node-1.0.0.jar --energia.node-id=node-b 
 ```
 Ver participantes: `curl http://localhost:8080/api/participants`
 
-Página de cada nó: http://localhost:8081 (node-a), http://localhost:8082 (node-b), ...
+Interface: o frontend Angular em http://localhost:4200 (ver secção Angular). Os serviços Spring Boot só expõem a API REST.
 Para começar com o exemplo do enunciado (frigorífico, TV, painel, bateria): acrescentar `--energia.seed-example=true`.
 
 ## Consumer Node — API REST
@@ -89,7 +89,7 @@ voltar a arrancá-lo → regista `RECUPEROU`.
 - **Unidades:** potência em **kW**, energia em **kWh**. Prioridade 1 = mais importante.
 
 ## Coordinator — alocação
-Dashboard: http://localhost:8080 · API: `GET /api/network`, `GET /api/rounds/current`, `GET /api/rounds`, `POST /api/rounds` (forçar reavaliação).
+API: `GET /api/network`, `GET /api/rounds/current`, `GET /api/rounds`, `POST /api/rounds` (forçar reavaliação).
 
 Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 1. Fotografia dos Consumer Nodes **disponíveis**.
@@ -112,7 +112,7 @@ Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 | 3 | Adicionar produção → oferta | Adicionar painel/gerador → excedente aparece no Coordinator |
 | 4 | Adicionar bateria → armazenamento | Adicionar bateria → coluna "Bateria" no Coordinator |
 | 5 | Remover/desactivar → reavaliação | Desactivar painel → nova ronda no dashboard |
-| 6 | Excedentes e défices | Dashboard: colunas Excedente/Défice |
+| 6 | Excedentes e défices | Angular, Visão geral: mapa e coluna Balanço |
 | 7 | Distribuir entre participantes | Ronda com alocações nó → nó (confirmadas) |
 | 8 | Pedir à reserva central | Défice > excedentes → "Pedido à reserva central" |
 | 9 | Insuficiência + prioridades | `PUT /api/central` com `supplyLimitKw` baixo → alerta, P mais baixas cortadas |

@@ -25,4 +25,4 @@ for i in $(seq 1 "$N"); do
   start "$id" consumer-node/target/consumer-node-1.0.0.jar \
         --energia.node-id="$id" --energia.node-name="$name" --server.port=$((8080 + i)) $extra
 done
-echo "Dashboard: http://localhost:8080  (aguarde ~15 s pelo arranque)"
+echo "Interface: http://localhost:4200 (cd frontend && npx ng serve; aguarde ~15 s pelo arranque)"

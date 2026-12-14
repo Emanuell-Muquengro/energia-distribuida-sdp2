@@ -1,123 +1,167 @@
-<div class="page-head">
-  <h1>Comunidade energética</h1>
-  <div class="head-right">
-    @if (leader(); as l) {
-      <span class="pill ok">👑 Líder: {{ l.leaderId ?? l.instanceId }}</span>
-      <span class="muted small">{{ leaderUrl() }}</span>
-    }
-    <button class="primary" (click)="forceRound()">Forçar reavaliação</button>
+<header class="page-head">
+  <div>
+    <h1>Visão geral da rede</h1>
+    <p>Balanço energético de cada participante e alocações decididas pelo Coordinator.</p>
   </div>
-</div>
+  <div class="page-actions">
+    <button class="primary" (click)="forceRound()" [disabled]="forcing() || !!store.error()">
+      <app-icon name="refresh" [size]="16" /> Reavaliar agora</button>
+  </div>
+</header>
 
-@if (error()) {
-  <div class="alert">⚠️ {{ error() }} — a tentar de novo…</div>
+@if (store.error()) {
+  <div class="notice bad" style="margin-bottom: 20px">
+    <app-icon name="alert" [size]="20" />
+    <div><strong>Sem ligação ao Coordinator</strong>
+      {{ store.error() }}. Confirme que o Coordinator (porta 8080 ou 8079) está a correr; a página volta a tentar a cada 2 segundos.</div>
+  </div>
 }
 
-<section class="cards">
-  <div class="card">
-    <div class="lbl">Participantes disponíveis</div>
-    <div class="val">{{ availableCount() }}</div>
-    <div class="sub">de {{ nodes().length }} conhecidos</div>
+<section class="strip" aria-label="Indicadores da rede">
+  <div class="metric">
+    <span class="metric-label"><app-icon name="home" [size]="15" /> Consumer Nodes activos</span>
+    <span class="metric-value">{{ store.availableConsumers().length }}<small>de {{ store.consumerNodes().length }}</small></span>
   </div>
-  <div class="card">
-    <div class="lbl">Excedente total (nós)</div>
-    <div class="val green">{{ totalSurplus() | number: '1.0-3' }} kWh</div>
+  <div class="metric">
+    <span class="metric-label"><app-icon name="sun" [size]="15" /> Excedente nos nós</span>
+    <span class="metric-value pos">{{ store.totalSurplus() | number: '1.0-2' }}<small>kWh</small></span>
   </div>
-  <div class="card">
-    <div class="lbl">Défice total (nós)</div>
-    <div class="val red">{{ totalDeficit() | number: '1.0-3' }} kWh</div>
+  <div class="metric">
+    <span class="metric-label"><app-icon name="plug" [size]="15" /> Défice nos nós</span>
+    <span class="metric-value neg">{{ store.totalDeficit() | number: '1.0-2' }}<small>kWh</small></span>
   </div>
-  <div class="card">
-    <div class="lbl">Reserva central disponível</div>
-    <div class="val blue">
-      @if (central(); as c) {
-        {{ c.available ? (c.surplusKwh | number: '1.0-3') + ' kWh' : 'indisponível' }}
-      } @else { — }
+  <div class="metric">
+    <span class="metric-label"><app-icon name="factory" [size]="15" /> Reserva da Central</span>
+    <span class="metric-value blue">
+      @if (store.central(); as c) {
+        @if (c.available) { {{ c.surplusKwh | number: '1.0-2' }}<small>kWh</small> } @else { <span class="muted">off</span> }
+      } @else { <span class="muted">—</span> }
+    </span>
+  </div>
+  <div class="metric">
+    <span class="metric-label"><app-icon name="alert" [size]="15" /> Procura por satisfazer</span>
+    <span class="metric-value" [class.neg]="(store.round()?.unmetKwh ?? 0) > 0">
+      {{ (store.round()?.unmetKwh ?? 0) | number: '1.0-2' }}<small>kWh</small></span>
+  </div>
+</section>
+
+<div class="overview">
+  <section class="panel map-panel">
+    <div class="panel-head">
+      <h2>Mapa da rede</h2>
+      <span class="hint">Clique num nó para gerir os seus dispositivos</span>
     </div>
-  </div>
-</section>
+    <app-network-map [nodes]="store.consumerNodes()" [central]="store.central()" [allocations]="roundAllocations()" />
+  </section>
 
-<section>
-  <h2>Participantes</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Participante</th><th>Papel</th><th>Estado</th>
-        <th class="num">Produção</th><th class="num">Consumo</th><th class="num">Bateria</th>
-        <th class="num">Excedente</th><th class="num">Défice</th><th>Por satisfazer</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (n of nodes(); track n.id) {
-        <tr [class.dim]="!n.available">
-          <td>
-            @if (n.role === 'CONSUMER_NODE') {
-              <a [routerLink]="['/nodes', n.id]"><strong>{{ n.name }}</strong></a>
-            } @else if (n.role === 'CENTRAL') {
-              <a routerLink="/central"><strong>{{ n.name }}</strong></a>
-            } @else {
-              <strong>{{ n.name }}</strong>
-            }
-            <span class="muted"> {{ n.id }}</span>
-          </td>
-          <td>{{ roleLabel(n.role) }}</td>
-          <td><span class="pill" [class.ok]="n.available" [class.bad]="!n.available">
-            {{ n.available ? 'disponível' : 'indisponível' }}</span></td>
-          <td class="num">{{ n.producedKwh | number: '1.0-3' }}</td>
-          <td class="num">{{ n.consumedKwh | number: '1.0-3' }}</td>
-          <td class="num">{{ n.storageCapacityKwh ? n.storedKwh + ' / ' + n.storageCapacityKwh : '—' }}</td>
-          <td class="num green">{{ n.surplusKwh ? (n.surplusKwh | number: '1.0-3') : '—' }}</td>
-          <td class="num red">{{ n.deficitKwh ? (n.deficitKwh | number: '1.0-3') : '—' }}</td>
-          <td>
-            @for (u of n.unmetByPriority; track u.priority) { <span class="tag">P{{ u.priority }}: {{ u.kwh }}</span> }
-            @empty { — }
-          </td>
-        </tr>
-      } @empty {
-        <tr><td colspan="9" class="muted">À espera de participantes…</td></tr>
+  <section class="panel round-panel">
+    <div class="panel-head">
+      <h2>Ronda de alocação</h2>
+      @if (store.round(); as r) {
+        <span class="badge" [class.ok]="r.status === 'COMPLETED'" [class.warn]="r.status !== 'COMPLETED'">
+          {{ r.status === 'COMPLETED' ? 'Concluída' : 'À espera da Central' }}</span>
       }
-    </tbody>
-  </table>
-</section>
+    </div>
 
-<section>
-  <h2>Última ronda de alocação</h2>
-  @if (round(); as r) {
-    <p class="muted small">{{ r.roundId }} às {{ r.startedAt | date: 'HH:mm:ss' }} · motivo: {{ r.reason }}</p>
+    @if (store.round(); as r) {
+      <dl class="round-meta">
+        <div><dt>Motivo</dt><dd>{{ r.reason }}</dd></div>
+        <div><dt>Início</dt><dd>{{ r.startedAt | date: 'HH:mm:ss' }}</dd></div>
+        <div><dt>Pedido à Central</dt><dd>{{ r.centralRequestedKwh | number: '1.0-2' }} kWh
+          @if (r.centralOfferedKwh !== null) { <span class="muted">(oferecido {{ r.centralOfferedKwh | number: '1.0-2' }})</span> }</dd></div>
+      </dl>
 
-    @if (r.centralRequestedKwh > 0) {
-      <div class="card inline">🏭 Pedido à reserva central: <strong>{{ r.centralRequestedKwh | number: '1.0-3' }} kWh</strong>
-        · oferta: <strong>{{ r.centralOfferedKwh === null ? 'a aguardar…' : (r.centralOfferedKwh | number: '1.0-3') + ' kWh' }}</strong></div>
-    }
-    @if (r.status === 'WAITING_CENTRAL') {
-      <div class="card inline">A aguardar resposta da Central…</div>
-    } @else if (r.unmet.length) {
-      <div class="alert">
-        ⚠️ <strong>Insuficiência energética</strong> ({{ r.note }}) — sem energia:
-        @for (u of r.unmet; track $index) { <span class="tag">{{ u.nodeId }} P{{ u.priority }}: {{ u.kwh }} kWh</span> }
-        · total por satisfazer: <strong>{{ r.unmetKwh | number: '1.0-3' }} kWh</strong>.
-        As prioridades mais baixas foram cortadas primeiro.
-      </div>
-    } @else {
-      <div class="okbox">✅ {{ r.note || 'Sem défices na rede' }}</div>
-    }
-
-    <table>
-      <thead><tr><th>De</th><th>Para</th><th class="num">kWh</th><th>Prioridade</th><th>Estado</th><th>Observação</th></tr></thead>
-      <tbody>
+      <h3>Fluxos</h3>
+      <ul class="flows">
         @for (a of r.allocations; track a.allocationId) {
-          <tr>
-            <td>{{ a.providerId }}</td><td>{{ a.consumerId }}</td>
-            <td class="num">{{ a.kwh }}</td><td>P{{ a.priority }}</td>
-            <td><span class="pill" [class]="a.status">{{ statusLabel(a.status) }}</span></td>
-            <td class="muted">{{ a.reason ?? '' }}</td>
+          <li>
+            <span class="flow-route">{{ nameOf(a.providerId) }} <span class="arrow">›</span> {{ nameOf(a.consumerId) }}</span>
+            <span class="flow-kwh">{{ a.kwh | number: '1.0-2' }} kWh</span>
+            <span class="flow-meta">
+              <span class="chip">P{{ a.priority }}</span>
+              <span class="badge" [class]="'badge ' + statusClass(a.status)">{{ statusLabel(a.status) }}</span>
+            </span>
+            @if (a.reason) { <span class="flow-reason">{{ a.reason }}</span> }
+          </li>
+        } @empty {
+          <li class="empty">Nenhuma transferência nesta ronda.</li>
+        }
+      </ul>
+
+      @if (r.unmet.length) {
+        <div class="notice bad unmet">
+          <app-icon name="alert" [size]="18" />
+          <div><strong>Energia insuficiente: {{ r.unmetKwh | number: '1.0-2' }} kWh por satisfazer</strong>
+            @for (d of r.unmet; track $index) {
+              <span class="chip">{{ nameOf(d.nodeId) }} P{{ d.priority }}: {{ d.kwh | number: '1.0-2' }}</span>
+            }
+          </div>
+        </div>
+      }
+      @if (r.note) { <p class="note">{{ r.note }}</p> }
+    } @else {
+      <p class="empty">Ainda não houve nenhuma ronda. Ela começa sozinha quando um nó muda o seu balanço, ou use “Reavaliar agora”.</p>
+    }
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Participantes</h2>
+    <span class="hint">{{ store.nodes().length }} conhecidos pelo Coordinator</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Participante</th><th>Estado</th>
+          <th class="num">Produção</th><th class="num">Consumo</th><th class="num">Bateria</th>
+          <th class="num">Balanço</th><th aria-label="Gráfico do balanço"></th><th>Por satisfazer</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (n of store.nodes(); track n.id) {
+          <tr [class.down]="!n.available">
+            <td>
+              @if (n.role === 'CONSUMER_NODE') {
+                <a [routerLink]="['/nodes', n.id]" class="cell-title">{{ n.name }}</a>
+              } @else if (n.role === 'CENTRAL') {
+                <a routerLink="/central" class="cell-title">{{ n.name }}</a>
+              } @else { <span class="cell-title">{{ n.name }}</span> }
+              <span class="cell-sub">{{ roleLabel(n.role) }}, {{ n.id }}</span>
+            </td>
+            <td>
+              @if (n.available) { <span class="badge ok"><app-icon name="check" [size]="13" /> Ligado</span> }
+              @else { <span class="badge bad"><app-icon name="power" [size]="13" /> Sem heartbeat</span> }
+            </td>
+            <td class="num">{{ n.producedKwh | number: '1.0-2' }}</td>
+            <td class="num">{{ n.consumedKwh | number: '1.0-2' }}</td>
+            <td class="num">
+              @if (n.storageCapacityKwh > 0) { {{ n.storedKwh | number: '1.0-1' }} <span class="muted">/ {{ n.storageCapacityKwh | number: '1.0-0' }}</span> }
+              @else { <span class="muted">—</span> }
+            </td>
+            <td class="num">
+              @if (n.surplusKwh > 0) { <span class="pos">+{{ n.surplusKwh | number: '1.0-2' }}</span> }
+              @else if (n.deficitKwh > 0) { <span class="neg">−{{ n.deficitKwh | number: '1.0-2' }}</span> }
+              @else { <span class="muted">0</span> }
+            </td>
+            <td>
+              <div class="balance-bar" [title]="'Excedente ' + n.surplusKwh + ' kWh, défice ' + n.deficitKwh + ' kWh'">
+                @if (n.surplusKwh > 0) { <span class="pos-fill" [style.width]="barWidth(n.surplusKwh)"></span> }
+                @if (n.deficitKwh > 0) { <span class="neg-fill" [style.width]="barWidth(n.deficitKwh)"></span> }
+              </div>
+            </td>
+            <td>
+              @for (u of n.unmetByPriority; track u.priority) {
+                <span class="chip">P{{ u.priority }}: {{ u.kwh | number: '1.0-2' }}</span>
+              } @empty { <span class="muted">—</span> }
+            </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="muted">Nenhuma alocação nesta ronda.</td></tr>
+          <tr><td colspan="8" class="empty">Nenhum participante ainda. Os nós aparecem aqui assim que enviam o primeiro heartbeat.</td></tr>
         }
       </tbody>
     </table>
-  } @else {
-    <p class="muted">Ainda não houve nenhuma ronda.</p>
-  }
+  </div>
+  <p class="footnote">Valores em kWh para o intervalo de simulação actual. A barra cresce para a direita com excedente e para a esquerda com défice.</p>
 </section>

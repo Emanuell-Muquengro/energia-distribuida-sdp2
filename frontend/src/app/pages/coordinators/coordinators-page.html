@@ -1,0 +1,74 @@
+<header class="page-head">
+  <div>
+    <h1>Coordinators</h1>
+    <p>Alta disponibilidade activo-passivo: só o líder decide; a outra instância está pronta a substituí-lo.</p>
+  </div>
+  @if (loaded()) {
+    <span class="badge" [class.ok]="leaderId()" [class.bad]="!leaderId()">
+      <app-icon [name]="leaderId() ? 'crown' : 'alert'" [size]="14" />
+      {{ leaderId() ? 'Líder: ' + leaderId() : 'Sem líder' }}
+    </span>
+  }
+</header>
+
+@if (loaded() && upCount() === 0) {
+  <div class="notice bad"><app-icon name="alert" [size]="20" />
+    <div><strong>Nenhum Coordinator responde</strong>Arranque pelo menos uma instância (porta 8080, ou 8079 para a segunda).</div></div>
+}
+
+<section class="instances">
+  @for (i of instances(); track i.url) {
+    <article class="panel instance" [attr.data-state]="i.state">
+      <div class="instance-head">
+        <span class="instance-icon">
+          <app-icon [name]="i.state === 'LEADER' ? 'crown' : i.state === 'DOWN' ? 'power' : 'clock'" [size]="20" />
+        </span>
+        <div>
+          <h2>{{ i.id }}</h2>
+          <span class="muted">{{ i.url }}</span>
+        </div>
+        <span class="badge state">{{ stateLabel(i.state) }}</span>
+      </div>
+      <p class="instance-text">{{ stateText(i) }}</p>
+      @if (i.view; as v) {
+        <dl>
+          <div><dt>Reconhece como líder</dt><dd>{{ v.leaderId ?? 'ainda ninguém' }}</dd></div>
+          <div><dt>Outras instâncias vistas</dt><dd>{{ v.otherCoordinators.length ? v.otherCoordinators.join(', ') : 'nenhuma' }}</dd></div>
+          @if (i.state === 'LEADER' && leaderSince(); as since) {
+            <div><dt>Líder desde</dt><dd>{{ since | date: 'HH:mm:ss' }}</dd></div>
+          }
+        </dl>
+      }
+    </article>
+  } @empty {
+    <p class="muted">A contactar as instâncias configuradas…</p>
+  }
+</section>
+
+<div class="layout">
+  <section class="panel">
+    <div class="panel-head"><h2>Como é escolhido o líder</h2></div>
+    <ol class="rules">
+      <li>Cada instância publica um heartbeat no Kafka a cada 2 s, tal como os nós.</li>
+      <li>Ao arrancar, a instância ouve durante 6 s antes de decidir, para conhecer as outras.</li>
+      <li>Lidera a instância <strong>com o id mais baixo</strong> entre as disponíveis (coordinator-1 antes de coordinator-2).</li>
+      <li>Se o líder ficar 6 s sem heartbeat, a seguinte assume e faz logo uma ronda de alocação.</li>
+      <li>Quando o coordinator-1 volta, recupera a liderança (failback) e o coordinator-2 volta a esperar.</li>
+    </ol>
+    <p class="help">O frontend segue o líder sozinho: se o pedido ao líder falhar, pergunta a todas as instâncias e passa a usar a nova.</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Mudanças de líder</h2>
+      <span class="hint">vistas desde que abriu esta página</span>
+    </div>
+    <ul class="history">
+      @for (h of history(); track h.at.getTime()) {
+        <li><time>{{ h.at | date: 'HH:mm:ss' }}</time><span>{{ h.text }}</span></li>
+      } @empty {
+        <li class="muted">Ainda nada registado.</li>
+      }
+    </ul>
+  </section>
+</div>

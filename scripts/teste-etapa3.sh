@@ -11,7 +11,7 @@
 #    java -jar consumer-node/target/consumer-node-1.0.0.jar --energia.node-id=node-c --energia.node-name="Centro de Saude" --server.port=8083
 #
 #  Correr:  bash scripts/teste-etapa3.sh
-#  Acompanhar em paralelo: http://localhost:8080 (dashboard do Coordinator)
+#  Acompanhar em paralelo: http://localhost:4200 (frontend Angular)
 # =============================================================================
 set -u
 COORD=http://localhost:8080

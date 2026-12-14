@@ -1,35 +1,82 @@
-<div class="page-head"><h1>Production &amp; Reserve Central</h1></div>
-<p><a routerLink="/">← voltar ao dashboard</a></p>
+<a routerLink="/" class="back"><app-icon name="back" [size]="15" /> Visão geral</a>
+<header class="page-head">
+  <div>
+    <h1>Central de produção e reserva</h1>
+    <p>Fonte de último recurso: o Coordinator só lhe pede energia quando os nós não chegam.</p>
+  </div>
+</header>
 
-@if (error()) { <div class="alert">⚠️ {{ error() }}</div> }
+@if (error()) {
+  <div class="notice bad"><app-icon name="alert" [size]="20" />
+    <div><strong>Sem ligação à Central</strong>{{ error() }}. Confirme que o serviço está a correr na porta 8090.</div></div>
+}
 
 @if (view(); as v) {
-  <section class="cards">
-    <div class="card"><div class="lbl">Disponível para a rede (por intervalo)</div><div class="val blue">{{ v.availableKwh }} kWh</div>
-      <div class="sub">min(limite, produção + armazenado − reserva)</div></div>
-    <div class="card"><div class="lbl">Produção</div><div class="val">{{ v.settings.currentProductionKw }} / {{ v.settings.capacityKw }} kW</div></div>
-    <div class="card"><div class="lbl">Armazenamento</div><div class="val">{{ v.settings.storedKwh }} / {{ v.settings.storageCapacityKwh }} kWh</div>
-      <div class="sub">reserva mínima {{ v.settings.minReserveKwh }} kWh</div></div>
-    <div class="card"><div class="lbl">Limite de fornecimento</div><div class="val">{{ v.settings.supplyLimitKw }} kW</div></div>
+  <section class="central-hero panel">
+    <div class="hero-main">
+      <span class="metric-label"><app-icon name="factory" [size]="15" /> Disponível para a rede neste intervalo</span>
+      <span class="hero-value">{{ v.availableKwh | number: '1.0-2' }}<small>kWh</small></span>
+      <span class="metric-note">mínimo entre o limite de fornecimento e produção + armazenado − reserva</span>
+    </div>
+    <div class="gauges">
+      <div class="gauge">
+        <div class="gauge-head"><span>Produção</span>
+          <strong>{{ v.settings.currentProductionKw | number: '1.0-1' }} / {{ v.settings.capacityKw | number: '1.0-1' }} kW</strong></div>
+        <div class="level"><span class="prod" [style.width.%]="pct(v.settings.currentProductionKw, v.settings.capacityKw)"></span></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-head"><span>Armazenamento</span>
+          <strong>{{ v.settings.storedKwh | number: '1.0-1' }} / {{ v.settings.storageCapacityKwh | number: '1.0-1' }} kWh</strong></div>
+        <div class="level">
+          <span [style.width.%]="pct(v.settings.storedKwh, v.settings.storageCapacityKwh)"></span>
+          <i [style.left.%]="pct(v.settings.minReserveKwh, v.settings.storageCapacityKwh)"></i>
+        </div>
+        <span class="metric-note">a marca indica a reserva mínima ({{ v.settings.minReserveKwh | number: '1.0-1' }} kWh), que nunca é cedida</span>
+      </div>
+      <div class="gauge">
+        <div class="gauge-head"><span>Limite de fornecimento</span><strong>{{ v.settings.supplyLimitKw | number: '1.0-1' }} kW</strong></div>
+      </div>
+    </div>
   </section>
 }
 
-<section>
-  <h2>Parâmetros (alteráveis em execução)</h2>
-  <form class="panel" [formGroup]="form" (ngSubmit)="save()">
-    <div class="row">
-      <label>Capacidade de produção (kW) <input type="number" step="0.1" formControlName="capacityKw"></label>
-      <label>Produção actual (kW) <input type="number" step="0.1" formControlName="currentProductionKw"></label>
-      <label>Capacidade de armazenamento (kWh) <input type="number" step="0.1" formControlName="storageCapacityKwh"></label>
-      <label>Energia armazenada (kWh) <input type="number" step="0.1" formControlName="storedKwh"></label>
-      <label>Reserva mínima (kWh) <input type="number" step="0.1" formControlName="minReserveKwh"></label>
-      <label>Limite de fornecimento (kW) <input type="number" step="0.1" formControlName="supplyLimitKw"></label>
+<div class="layout">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Parâmetros</h2>
+      <span class="hint">Aplicados de imediato, sem reiniciar a Central</span>
     </div>
-    <div class="row-buttons">
-      <button class="primary" type="submit" [disabled]="form.invalid">Guardar</button>
-      <button type="button" (click)="presetInsufficiency()">Cenário: insuficiência</button>
-      <button type="button" (click)="presetDefault()">Valores por defeito</button>
-      @if (message()) { <span class="green">{{ message() }}</span> }
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="form-grid">
+        <label>Produção máxima (kW) <input type="number" step="0.1" min="0" formControlName="capacityKw"></label>
+        <label>Produção actual (kW) <input type="number" step="0.1" min="0" formControlName="currentProductionKw"></label>
+        <label>Limite de fornecimento (kW) <input type="number" step="0.1" min="0" formControlName="supplyLimitKw"></label>
+        <label>Armazenamento máx. (kWh) <input type="number" step="0.1" min="0" formControlName="storageCapacityKwh"></label>
+        <label>Energia armazenada (kWh) <input type="number" step="0.1" min="0" formControlName="storedKwh"></label>
+        <label>Reserva mínima (kWh) <input type="number" step="0.1" min="0" formControlName="minReserveKwh"></label>
+      </div>
+      <div class="form-actions">
+        <button class="primary" type="submit" [disabled]="form.invalid || form.pristine">
+          <app-icon name="check" [size]="16" /> Guardar parâmetros</button>
+        @if (form.dirty) { <span class="muted">Alterações por guardar</span> }
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Cenários de demonstração</h2></div>
+    <div class="scenarios">
+      <button type="button" class="scenario" (click)="presetInsufficiency()">
+        <app-icon name="alert" [size]="18" />
+        <span><strong>Energia insuficiente</strong>
+          <span>A Central quase sem reserva: o Coordinator corta as prioridades mais baixas.</span></span>
+      </button>
+      <button type="button" class="scenario" (click)="presetDefault()">
+        <app-icon name="undo" [size]="18" />
+        <span><strong>Valores iniciais</strong>
+          <span>Repõe a configuração de arranque (8 kWh disponíveis).</span></span>
+      </button>
     </div>
-  </form>
-</section>
+    <p class="help">O cenário só preenche o formulário. Carregue em “Guardar parâmetros” para o aplicar.</p>
+  </section>
+</div>

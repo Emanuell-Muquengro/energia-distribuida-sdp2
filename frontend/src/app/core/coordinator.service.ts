@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
 import { CONFIG } from './config';
 import { LeaderView, NetworkNode, RoundView } from './models';
 
@@ -15,6 +15,8 @@ export class CoordinatorService {
   /** URL do Coordinator líder actual (null = nenhum encontrado). */
   readonly leaderUrl = signal<string | null>(null);
   readonly leaderView = signal<LeaderView | null>(null);
+  /** Última lista de participantes recebida (para mostrar nomes em vez de ids). */
+  readonly lastNetwork = signal<NetworkNode[]>([]);
 
   /** Descobre o líder: o primeiro Coordinator que responder com leader=true. */
   private findLeader(): Observable<string> {
@@ -47,12 +49,21 @@ export class CoordinatorService {
       catchError(() => this.findLeader().pipe(switchMap(viaLeader))));
   }
 
+  /** Pergunta /api/leader a TODAS as instâncias (página Coordinators). null = não respondeu. */
+  probeAll(): Observable<{ url: string; view: LeaderView | null }[]> {
+    return forkJoin(CONFIG.coordinators.map(url =>
+      this.http.get<LeaderView>(`${url}/api/leader`).pipe(
+        map(view => ({ url, view: view as LeaderView | null })),
+        catchError(() => of({ url, view: null })))));
+  }
+
   refreshLeader(): Observable<string> {
     return this.findLeader();
   }
 
   network(): Observable<NetworkNode[]> {
-    return this.onLeader(url => this.http.get<NetworkNode[]>(`${url}/api/network`));
+    return this.onLeader(url => this.http.get<NetworkNode[]>(`${url}/api/network`)).pipe(
+      tap(nodes => this.lastNetwork.set(nodes)));
   }
 
   /** null quando ainda não houve nenhuma ronda (404). */

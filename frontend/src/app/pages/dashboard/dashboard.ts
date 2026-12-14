@@ -1,55 +1,47 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { forkJoin, switchMap, timer } from 'rxjs';
-import { CONFIG } from '../../core/config';
 import { CoordinatorService } from '../../core/coordinator.service';
-import { NetworkNode, RoundView } from '../../core/models';
+import { NetworkStore } from '../../core/network.store';
+import { NetworkNode } from '../../core/models';
 import { errorMessage } from '../../core/errors';
+import { NetworkMap } from '../../shared/network-map';
+import { Icon } from '../../shared/icon';
+import { ToastService } from '../../shared/toast.service';
 
 /**
- * Dashboard da rede: participantes, excedentes/défices, última ronda de alocação e líder.
- * Actualiza-se sozinho a cada 2 s (polling) e segue o Coordinator líder (failover).
+ * Visão geral da rede: indicadores, mapa vivo, ronda de alocação actual e tabela de participantes.
+ * Os dados vêm do NetworkStore (polling partilhado a cada 2 s, com failover entre Coordinators).
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [DecimalPipe, DatePipe, RouterLink],
+  imports: [DecimalPipe, DatePipe, RouterLink, NetworkMap, Icon],
   templateUrl: './dashboard.html',
+  styleUrl: './dashboard.css',
 })
 export class Dashboard {
   private readonly coordinator = inject(CoordinatorService);
+  private readonly toasts = inject(ToastService);
+  protected readonly store = inject(NetworkStore);
 
-  // Estado do ecrã em SIGNALS: quando mudam, o Angular actualiza só o que depende deles.
-  readonly nodes = signal<NetworkNode[]>([]);
-  readonly round = signal<RoundView | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly leader = this.coordinator.leaderView;
-  readonly leaderUrl = this.coordinator.leaderUrl;
+  readonly forcing = signal(false);
 
-  // Valores DERIVADOS (computed): recalculados automaticamente quando "nodes" muda.
-  readonly consumers = computed(() => this.nodes().filter(n => n.role === 'CONSUMER_NODE' && n.available));
-  readonly central = computed(() => this.nodes().find(n => n.role === 'CENTRAL') ?? null);
-  readonly totalSurplus = computed(() => this.consumers().reduce((s, n) => s + n.surplusKwh, 0));
-  readonly totalDeficit = computed(() => this.consumers().reduce((s, n) => s + n.deficitKwh, 0));
-  readonly availableCount = computed(() => this.nodes().filter(n => n.available).length);
+  /** Maior valor absoluto de balanço → escala comum para as barras da tabela. */
+  readonly scale = computed(() =>
+    Math.max(1, ...this.store.nodes().map(n => Math.max(n.surplusKwh, n.deficitKwh))));
 
-  constructor() {
-    timer(0, CONFIG.refreshMs).pipe(
-      switchMap(() => this.coordinator.refreshLeader()),
-      switchMap(() => forkJoin({ nodes: this.coordinator.network(), round: this.coordinator.currentRound() })),
-      takeUntilDestroyed(),           // pára o polling quando o utilizador sai da página
-    ).subscribe({
-      next: ({ nodes, round }) => { this.nodes.set(nodes); this.round.set(round); this.error.set(null); },
-      error: err => this.error.set(errorMessage(err)),
+  readonly roundAllocations = computed(() => this.store.round()?.allocations ?? []);
+
+  forceRound(): void {
+    this.forcing.set(true);
+    this.coordinator.forceRound().subscribe({
+      next: r => { this.store.setRound(r); this.forcing.set(false); this.toasts.ok('Ronda de alocação iniciada'); },
+      error: err => { this.forcing.set(false); this.toasts.error(errorMessage(err)); },
     });
   }
 
-  forceRound(): void {
-    this.coordinator.forceRound().subscribe({
-      next: r => this.round.set(r),
-      error: err => this.error.set(errorMessage(err)),
-    });
+  barWidth(kwh: number): string {
+    return `${Math.min(50, (kwh / this.scale()) * 50)}%`;
   }
 
   roleLabel(role: string): string {
@@ -57,6 +49,14 @@ export class Dashboard {
   }
 
   statusLabel(status: string): string {
-    return status === 'PROPOSED' ? 'proposta' : status === 'CONFIRMED' ? 'confirmada' : 'recusada';
+    return status === 'PROPOSED' ? 'Proposta' : status === 'CONFIRMED' ? 'Confirmada' : 'Recusada';
+  }
+
+  statusClass(status: string): string {
+    return status === 'CONFIRMED' ? 'ok' : status === 'PROPOSED' ? 'warn' : 'bad';
+  }
+
+  nameOf(id: string): string {
+    return this.store.nodes().find((n: NetworkNode) => n.id === id)?.name ?? id;
   }
 }

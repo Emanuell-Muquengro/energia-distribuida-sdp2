@@ -1,0 +1,30 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.page-head { margin-bottom: 0; }
+.instances { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+.instance { display: grid; gap: 12px; border-top: 4px solid var(--balanced); }
+.instance-head { display: flex; align-items: center; gap: 12px; }
+.instance-head > div { flex: 1; display: grid; }
+.instance-head h2 { font-size: 18px; }
+.instance-head .muted { font-size: 13px; }
+.instance-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #EDF1F3; color: var(--ink-2); }
+.instance-text { margin: 0; color: var(--ink-2); font-size: 13.5px; }
+.instance[data-state='LEADER'] { border-top-color: var(--amber); }
+.instance[data-state='LEADER'] .instance-icon { background: #FDF1D2; color: #8A6100; }
+.instance[data-state='LEADER'] .state { background: #FDF1D2; color: #7A5500; }
+.instance[data-state='STANDBY'] { border-top-color: var(--central); }
+.instance[data-state='STANDBY'] .instance-icon, .instance[data-state='STANDBY'] .state { background: var(--central-soft); color: var(--central); }
+.instance[data-state='LISTENING'] { border-top-color: var(--pending); }
+.instance[data-state='LISTENING'] .instance-icon, .instance[data-state='LISTENING'] .state { background: var(--pending-soft); color: var(--pending); }
+.instance[data-state='DOWN'] { border-top: 4px dashed var(--deficit); }
+.instance[data-state='DOWN'] .instance-icon, .instance[data-state='DOWN'] .state { background: var(--deficit-soft); color: var(--deficit); }
+dl { margin: 0; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+dl div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; font-size: 13.5px; }
+dt { color: var(--ink-2); } dd { margin: 0; font-weight: 600; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.rules { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.help { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
+.history { list-style: none; margin: 0; padding: 0; display: grid; }
+.history li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.history li:first-child { border-top: 0; }
+.history time { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } dl div { grid-template-columns: 1fr; } }

@@ -2,6 +2,9 @@ import { Component, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { DecimalPipe } from '@angular/common';
+import { Icon } from '../../shared/icon';
+import { ToastService } from '../../shared/toast.service';
 import { EMPTY, catchError, combineLatest, forkJoin, map, of, switchMap, timer } from 'rxjs';
 import { CONFIG } from '../../core/config';
 import { CoordinatorService } from '../../core/coordinator.service';
@@ -16,13 +19,15 @@ import { errorMessage } from '../../core/errors';
  */
 @Component({
   selector: 'app-node-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, DecimalPipe, Icon],
   templateUrl: './node-page.html',
+  styleUrl: './node-page.css',
 })
 export class NodePage {
   private readonly coordinator = inject(CoordinatorService);
   private readonly nodeApi = inject(NodeService);
   private readonly fb = inject(FormBuilder);
+  private readonly toasts = inject(ToastService);
 
   /** Parâmetro da rota (/nodes/:id), recebido como input graças a withComponentInputBinding(). */
   readonly id = input.required<string>();
@@ -35,7 +40,6 @@ export class NodePage {
   readonly ledger = signal<LedgerView | null>(null);
   readonly simulation = signal<Simulation | null>(null);
   readonly error = signal<string | null>(null);
-  readonly message = signal<string | null>(null);
   readonly editingId = signal<number | null>(null);
 
   /** Formulário reactivo: os campos de cada tipo só são enviados se o tipo for esse. */
@@ -109,8 +113,8 @@ export class NodePage {
     const id = this.editingId();
     const call = id === null ? this.nodeApi.createDevice(url, body) : this.nodeApi.updateDevice(url, id, body);
     call.subscribe({
-      next: () => { this.flash(id === null ? 'Dispositivo adicionado' : 'Dispositivo actualizado'); this.resetForm(); },
-      error: err => this.error.set(errorMessage(err)),
+      next: () => { this.toasts.ok(id === null ? `"${body.name}" adicionado` : `"${body.name}" actualizado`); this.resetForm(); },
+      error: err => this.toasts.error(errorMessage(err)),
     });
   }
 
@@ -132,36 +136,49 @@ export class NodePage {
   toggle(d: Device): void {
     const url = this.baseUrl();
     if (!url) return;
-    this.nodeApi.changeStatus(url, d.id, d.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
-      .subscribe({ error: err => this.error.set(errorMessage(err)) });
+    const next: DeviceStatus = d.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    this.nodeApi.changeStatus(url, d.id, next).subscribe({
+      next: () => this.toasts.ok(`"${d.name}" ${next === 'ACTIVE' ? 'activado' : 'desactivado'}`),
+      error: err => this.toasts.error(errorMessage(err)),
+    });
   }
 
   remove(d: Device): void {
     const url = this.baseUrl();
     if (!url || !confirm(`Remover "${d.name}"?`)) return;
-    this.nodeApi.deleteDevice(url, d.id).subscribe({ error: err => this.error.set(errorMessage(err)) });
+    this.nodeApi.deleteDevice(url, d.id).subscribe({
+      next: () => { this.toasts.ok(`"${d.name}" removido`); if (this.editingId() === d.id) this.resetForm(); },
+      error: err => this.toasts.error(errorMessage(err)),
+    });
   }
 
   setHour(): void {
     const url = this.baseUrl();
     if (!url || this.hourInput === null) return;
-    this.nodeApi.setHour(url, this.hourInput).subscribe({ error: err => this.error.set(errorMessage(err)) });
+    const hour = this.hourInput;
+    this.nodeApi.setHour(url, hour).subscribe({
+      next: () => this.toasts.ok(`Hora simulada: ${hour}h`),
+      error: err => this.toasts.error(errorMessage(err)),
+    });
   }
 
   resetHour(): void {
     const url = this.baseUrl();
-    if (url) this.nodeApi.resetHour(url).subscribe({ error: err => this.error.set(errorMessage(err)) });
+    if (url) this.nodeApi.resetHour(url).subscribe({
+      next: () => this.toasts.ok('A usar a hora real'),
+      error: err => this.toasts.error(errorMessage(err)),
+    });
   }
 
   // ---------- apresentação ----------
 
   describe(d: Device): string {
     if (d.type === 'CONSUMPTION') {
-      const uso = d.dutyCycle !== null && d.dutyCycle < 1 ? ` · uso ${Math.round(d.dutyCycle * 100)}%` : '';
-      return `${d.powerKw} kW · prioridade ${d.priority} · ${d.startHour}h–${d.endHour}h${uso}`;
+      const uso = d.dutyCycle !== null && d.dutyCycle < 1 ? `, uso ${Math.round(d.dutyCycle * 100)}%` : '';
+      return `${d.powerKw} kW, prioridade ${d.priority}, ${d.startHour}h–${d.endHour}h${uso}`;
     }
     if (d.type === 'PRODUCTION') return `${d.currentProductionKw} / ${d.capacityKw} kW`;
-    return `${d.storedKwh} / ${d.capacityKwh} kWh · reserva ${d.minReserveKwh} · carga ${d.maxChargeKw} kW · descarga ${d.maxDischargeKw} kW`;
+    return `${d.storedKwh} / ${d.capacityKwh} kWh, reserva ${d.minReserveKwh}, carga ${d.maxChargeKw} kW, descarga ${d.maxDischargeKw} kW`;
   }
 
   typeLabel(t: DeviceType): string {
@@ -178,8 +195,16 @@ export class NodePage {
     return Math.max(0, Math.round((b.deficitKwh - l.receivedKwh) * 1000) / 1000);
   }
 
-  private flash(text: string): void {
-    this.message.set(text);
-    setTimeout(() => this.message.set(null), 3000);
+  typeIcon(t: DeviceType): string {
+    return t === 'CONSUMPTION' ? 'plug' : t === 'PRODUCTION' ? 'sun' : 'battery';
+  }
+
+  /** Percentagem de carga da bateria (0–100) para a barra de nível. */
+  batteryPct(stored: number, capacity: number): number {
+    return capacity > 0 ? Math.round(Math.min(100, (stored / capacity) * 100)) : 0;
+  }
+
+  nameOf(id: string): string {
+    return this.coordinator.lastNetwork().find(n => n.id === id)?.name ?? id;
   }
 }

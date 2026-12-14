@@ -55,4 +55,4 @@ if t=$(wait_state 8079 false 90); then echo "   ✅ coordinator-2 voltou a STAND
 else echo "   ❌ coordinator-2 não largou a liderança"; exit 1; fi
 if wait_state 8080 true 30 > /dev/null; then echo "   ✅ coordinator-1 é de novo LÍDER"; fi
 echo "   Estado final: coordinator-1=$(leader_of 8080), coordinator-2=$(leader_of 8079)  (esperado: true, false)"
-echo "Dashboards: http://localhost:8080 e http://localhost:8079"
+echo "Acompanhar no Angular: http://localhost:4200/coordinators"
