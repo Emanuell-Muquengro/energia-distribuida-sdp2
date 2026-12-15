@@ -12,11 +12,14 @@ public class BalanceController {
     private final BalanceService balanceService;
     private final SimulationClock clock;
     private final ParticipantIdentity me;
+    private final SimulationStepService stepService;
 
-    public BalanceController(BalanceService balanceService, SimulationClock clock, ParticipantIdentity me) {
+    public BalanceController(BalanceService balanceService, SimulationClock clock, ParticipantIdentity me,
+                             SimulationStepService stepService) {
         this.balanceService = balanceService;
         this.clock = clock;
         this.me = me;
+        this.stepService = stepService;
     }
 
     /** Identidade do nó (usada pela página web). */
@@ -48,5 +51,11 @@ public class BalanceController {
     public EnergyBalance resetHour() {
         clock.setHour(null);
         return balanceService.recalculateAndPublish("hora real");
+    }
+
+    /** Faz passar 1 hora: aplica a carga/descarga às baterias e avança a hora simulada. */
+    @PostMapping("/simulation/advance")
+    public SimulationStepService.StepResult advance() {
+        return stepService.advanceOneHour();
     }
 }

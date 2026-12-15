@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  Device, DeviceRequest, DeviceStatus, EnergyBalance, LedgerView, NodeIdentity, Simulation,
+  Device, DeviceRequest, DeviceStatus, EnergyBalance, LedgerView, NodeIdentity, Simulation, StepResult,
 } from './models';
 
 /**
@@ -45,5 +45,9 @@ export class NodeService {
   }
   resetHour(baseUrl: string): Observable<EnergyBalance> {
     return this.http.delete<EnergyBalance>(`${baseUrl}/api/simulation/hour`);
+  }
+  /** Faz passar 1 hora: as baterias carregam/descarregam de facto e a hora simulada avança. */
+  advanceHour(baseUrl: string): Observable<StepResult> {
+    return this.http.post<StepResult>(`${baseUrl}/api/simulation/advance`, {});
   }
 }

@@ -214,7 +214,7 @@ Na escolha entre disponibilidade e consistência da liderança, esta implementa�
 
 | Tipo | Testes | O que demonstram |
 |------|--------|------------------|
-| Funcionais | `BalanceCalculatorTest` (6), `AllocationEngineTest` (4) | Exemplos das secções 5 e 9 do enunciado; kW vs kWh; baterias; perfis; prioridades; insuficiência |
+| Funcionais | `BalanceCalculatorTest` (6), `BatteryStepperTest` (3), `AllocationEngineTest` (4) | Exemplos das secções 5 e 9 do enunciado; kW vs kWh; baterias; perfis; prioridades; insuficiência |
 | Contrato | `EventCodecTest` (2) | JSON ida-e-volta; campos desconhecidos ignorados |
 | Duplicados / atrasos | `EventGuardTest` (3) | Repetidas e antigas ignoradas |
 | Concorrência | `EventGuardTest` (2), `ParticipantRegistryConcurrencyTest` (3), `NetworkStateConcurrencyTest` (1), `AllocationLedgerConcurrencyTest` (2) | 16–100 threads simultâneas: uma aceitação, uma detecção, uma ronda, sem sobre-alocação |
@@ -232,7 +232,7 @@ Na escolha entre disponibilidade e consistência da liderança, esta implementa�
 | Eleição de líder sem consenso (risco de *split-brain* em partições de rede) | Raft / ZooKeeper / *lease* com *fencing token* |
 | Histórico de rondas só em memória (últimas 10) | Registo persistente de operações (ex.: MongoDB ou tabela JPA) |
 | Relógios independentes por nó (hora simulada local) | Coordinator anunciar o intervalo actual, ou sincronização NTP |
-| A alocação é lógica; o estado das baterias não é alterado pela energia trocada | Aplicar as alocações confirmadas no fecho de cada intervalo |
+| O balanço é uma fotografia por intervalo; as baterias só evoluem quando se clica **Avançar 1 hora** (`POST /api/simulation/advance`, `BatteryStepper`), e só com a energia local, não com a recebida da rede | Avanço automático do tempo com um relógio partilhado, aplicando também as alocações confirmadas no fecho de cada intervalo |
 | Um único broker Kafka (replicação 1) | Cluster de 3 brokers com replicação 3 |
 | Sem autenticação | Kafka com SASL/TLS; APIs com Spring Security |
 

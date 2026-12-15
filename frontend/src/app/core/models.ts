@@ -4,6 +4,15 @@ export type Role = 'CONSUMER_NODE' | 'COORDINATOR' | 'CENTRAL';
 export type DeviceType = 'CONSUMPTION' | 'PRODUCTION' | 'STORAGE';
 export type DeviceStatus = 'ACTIVE' | 'INACTIVE' | 'UNAVAILABLE';
 
+/** Resultado de POST /api/simulation/advance ("Avançar 1 hora"). */
+export interface StepResult {
+  fromHour: number;
+  toHour: number;
+  storedBeforeKwh: number;
+  storedAfterKwh: number;
+  movedKwh: number;
+}
+
 export interface PriorityDemand { priority: number; kwh: number; }
 
 // ---------- Coordinator ----------

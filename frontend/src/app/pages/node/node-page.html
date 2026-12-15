@@ -18,6 +18,8 @@
            (input)="hourInput = $any($event.target).value === '' ? null : +$any($event.target).value"
            (keydown.enter)="setHour()">
     <button (click)="setHour()" [disabled]="hourInput === null">Simular</button>
+    <button (click)="advanceHour()" [disabled]="!baseUrl()" title="As baterias carregam ou descarregam o que foi calculado para esta hora, e a hora avança">
+      <app-icon name="clock" [size]="15" /> Avançar 1 hora</button>
     @if (simulation()?.simulated) { <button class="ghost" (click)="resetHour()">Hora real</button> }
   </div>
 </header>

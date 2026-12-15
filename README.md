@@ -61,6 +61,7 @@ Para começar com o exemplo do enunciado (frigorífico, TV, painel, bateria): ac
 | GET    | `/api/balance` | Balanço energético actual |
 | PUT    | `/api/simulation/hour?value=20` | Fixar hora simulada (perfis de utilização) |
 | DELETE | `/api/simulation/hour` | Voltar à hora real |
+| POST   | `/api/simulation/advance` | Avançar 1 hora: aplica a carga/descarga às baterias e avança a hora simulada |
 
 ## Cálculo do balanço (por intervalo, 1 h por defeito)
 1. Consumo (kWh) = potência (kW) × fracção de uso × horas — só dispositivos activos e dentro do horário.
@@ -125,6 +126,7 @@ Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 | Tipo | Classe | O que prova |
 |------|--------|-------------|
 | Funcional | `BalanceCalculatorTest` | Balanço do exemplo do enunciado (kW vs kWh, baterias, perfis, prioridades) |
+| Funcional | `BatteryStepperTest` | Avançar 1 hora: a bateria carrega com excedente, descarrega sem tocar na reserva, várias baterias |
 | Funcional | `AllocationEngineTest` | Exemplo da secção 9; prioridades; insuficiência corta prioridades baixas |
 | Contrato | `EventCodecTest` | JSON ida-e-volta; campos desconhecidos ignorados (evolução do contrato) |
 | Duplicados/atrasos | `EventGuardTest` | Mensagem repetida e mensagem antiga são ignoradas |

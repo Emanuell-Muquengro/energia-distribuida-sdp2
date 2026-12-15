@@ -195,6 +195,21 @@ export class NodePage {
     return Math.max(0, Math.round((b.deficitKwh - l.receivedKwh) * 1000) / 1000);
   }
 
+  /** "Avançar 1 hora": aplica às baterias a carga/descarga do intervalo e avança a hora. */
+  advanceHour(): void {
+    const url = this.baseUrl();
+    if (!url) return;
+    this.nodeApi.advanceHour(url).subscribe({
+      next: r => {
+        const fmt = (v: number) => v.toFixed(2).replace(/\.?0+$/, '');
+        const battery = r.movedKwh === 0 ? 'baterias sem alteração'
+          : `baterias ${fmt(r.storedBeforeKwh)} → ${fmt(r.storedAfterKwh)} kWh`;
+        this.toasts.ok(`Passou 1 hora (${r.fromHour}h → ${r.toHour}h): ${battery}`);
+      },
+      error: err => this.toasts.error(errorMessage(err)),
+    });
+  }
+
   typeIcon(t: DeviceType): string {
     return t === 'CONSUMPTION' ? 'plug' : t === 'PRODUCTION' ? 'sun' : 'battery';
   }
