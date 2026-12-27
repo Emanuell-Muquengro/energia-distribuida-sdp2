@@ -1,37 +1,58 @@
-# Energia Distribuída — SDP II (UCAN)
+# Energia Distribuída
 
-Plataforma distribuída de gestão e partilha de energia: Consumer Nodes, Coordinator e
-Production & Reserve Central, como **processos independentes** que comunicam por **Apache Kafka**.
+[![CI](https://github.com/Emanuell-Muquengro/energia-distribuida-sdp2/actions/workflows/ci.yml/badge.svg)](https://github.com/Emanuell-Muquengro/energia-distribuida-sdp2/actions/workflows/ci.yml)
+
+Simulação de uma comunidade que produz, consome e partilha energia. Casas, escolas e centros de saúde
+são **processos independentes** que comunicam por **Apache Kafka**; um Coordinator detecta quem tem
+energia a mais e a menos e distribui-a por prioridade.
+
+Projecto individual de Sistemas Distribuídos e Paralelos II, Engenharia Informática, Universidade Católica de Angola (UCAN).
+
+![Visão geral da rede: a Residência A envia 3,2 kWh ao Centro de Saúde e a Central cobre o défice da Escola](docs/img/visao-geral.png)
+
+## O que o sistema faz
+- **Distribui energia por prioridade.** Quando não chega para todos, ficam sem energia os consumos menos importantes.
+- **Continua a funcionar quando o Coordinator falha.** Um segundo Coordinator assume a liderança em cerca de 7 a 10 segundos.
+- **Detecta nós em baixo** em cerca de 6 segundos, por falta de heartbeat, e volta a incluí-los quando recuperam.
+- **Desfaz alocações recusadas** com o padrão Saga, em vez de bloquear os serviços.
+- **Ignora mensagens duplicadas ou atrasadas** do Kafka.
+- **Descobre nós novos sozinho**, sem alterar código nem configuração do frontend.
+
+Há 35 testes automáticos em JUnit, incluindo testes de concorrência e um teste de carga com 2 000 nós.
+
+| Gestão de um nó | Liderança dos Coordinators |
+|---|---|
+| ![Página de um Consumer Node com os seus dispositivos](docs/img/consumer-node.png) | ![Página dos Coordinators com o líder e a instância em espera](docs/img/coordinators.png) |
+
+## Experimentar
+Precisa de Java 21, Maven e Docker.
+```bash
+mvn clean package -DskipTests
+docker compose --profile apps up -d --build
+```
+Abra http://localhost:4200. Para parar: `docker compose --profile apps down`.
 
 ## Documentação
-- [Documentação técnica (arquitectura, decisões, concorrência, CAP, falhas, IA)](docs/ARQUITETURA.md)
+- [Documentação técnica (arquitectura, decisões, concorrência, CAP, falhas, limitações, uso de IA)](docs/ARQUITETURA.md)
 - [Contratos Kafka (tópicos, chaves, eventos, payloads, regras)](docs/CONTRATOS-KAFKA.md)
 - [Diagramas (arquitectura, implantação, domínio, sequências, estados)](docs/DIAGRAMAS.md)
-
-## Interface (Angular)
-Aplicação Angular em [`frontend/`](frontend/README.md) — dashboard da rede, gestão de dispositivos de cada nó
-e parâmetros da Central:
-```bash
-cd frontend && npm install && npx ng serve     # http://localhost:4200
-```
-Os nós são **descobertos automaticamente**: cada nó anuncia o seu URL no heartbeat (Kafka), o Coordinator
-expõe-no em `/api/network`, e o frontend usa-o. As páginas HTML simples de cada serviço continuam disponíveis.
 
 ## Stack
 - Java 21, Spring Boot 4.1.2 (Jackson 3, Spring Kafka 4)
 - Apache Kafka 4.1 (modo KRaft) + Kafka UI
-- Maven multi-módulo
+- Angular 21
+- Maven multi-módulo, JUnit, Docker Compose
 
 ## Módulos
 | Módulo          | Porta | Papel |
 |-----------------|-------|-------|
 | `contracts`     | —     | Biblioteca partilhada: envelope, tipos de evento, payloads, tópicos, publicação e protecção contra duplicados/atrasados |
-| `coordinator`   | 8080  | Recolhe estado, detecta falhas, (etapa 3) calcula alocações |
+| `coordinator`   | 8080  | Recolhe estado, detecta falhas, calcula alocações, elege o líder |
 | `consumer-node` | 8081+ | Unidade independente com dispositivos (consumo, produção, armazenamento) |
 | `frontend`      | 4200  | Interface Angular (dashboard, nós, Central) |
 | `central`       | 8090  | Produção e reserva central simuladas |
 
-## Como correr
+## Correr em desenvolvimento
 ```bash
 # 1. Infraestrutura
 docker compose up -d                 # Kafka em localhost:9092, Kafka UI em http://localhost:8085
@@ -47,7 +68,14 @@ java -jar consumer-node/target/consumer-node-1.0.0.jar --energia.node-id=node-b 
 ```
 Ver participantes: `curl http://localhost:8080/api/participants`
 
-Interface: o frontend Angular em http://localhost:4200 (ver secção Angular). Os serviços Spring Boot só expõem a API REST.
+Interface Angular (os serviços Spring Boot só expõem a API REST):
+```bash
+cd frontend && npm install && npx ng serve     # http://localhost:4200
+```
+Os nós são descobertos automaticamente: cada nó anuncia o seu URL no heartbeat (Kafka), o Coordinator
+expõe-no em `/api/network`, e o frontend usa-o. Mais detalhes em [`frontend/`](frontend/README.md).
+
+
 Para começar com o exemplo do enunciado (frigorífico, TV, painel, bateria): acrescentar `--energia.seed-example=true`.
 
 ## Consumer Node — API REST
@@ -108,7 +136,7 @@ Ronda de alocação (corre a cada 3 s **se** algo mudou na rede):
 ## Guião das demonstrações obrigatórias
 | # | Demonstração | Como |
 |---|--------------|------|
-| 1 | Rede com 2 nós + Coordinator + Central | 4 terminais; dashboard em :8080 |
+| 1 | Rede com 2 nós + Coordinator + Central | 4 terminais; interface em :4200 |
 | 2 | Adicionar consumo → balanço | Página do nó: adicionar "Ar condicionado" 1,5 kW |
 | 3 | Adicionar produção → oferta | Adicionar painel/gerador → excedente aparece no Coordinator |
 | 4 | Adicionar bateria → armazenamento | Adicionar bateria → coluna "Bateria" no Coordinator |
